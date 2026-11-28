@@ -77,6 +77,14 @@
     "demo": {
       "testTitel": "Try a date",
       "testHinweis": "Pick any date – and see how the calendar fills up until Christmas."
+    },
+    "lupe": {
+      "titel": "Enlarged picture",
+      "kleiner": "Zoom out",
+      "groesser": "Zoom in",
+      "schliessen": "Close enlarged view",
+      "tippFinger": "Two fingers: zoom · Drag: move",
+      "tippMaus": "Mouse wheel: zoom · Drag: move · Esc: close"
     }
   },
   "tueren": {

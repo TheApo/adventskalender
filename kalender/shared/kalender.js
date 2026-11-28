@@ -31,6 +31,10 @@
  *   testmodus                true, wenn der Server Testwerkzeuge erlaubt
  *   echtHeute()              heute ohne Testdatum (0..25)
  *
+ * Bildlupe (in allen Ansichten, ohne ihr Zutun): Mausrad, Doppelklick, Doppeltipp oder zwei Finger auf einem großen
+ * <img> öffnen es bildschirmfüllend zum Hineinzoomen und Verschieben. Von Hand: Kalender.lupe(bildUrl).
+ * Liegt über dem Bild noch eine Zeichenfläche (<canvas>, z. B. Rubbelschicht), öffnet sie sich nicht.
+ *
  * Menü-Knopf: sitzt in ALLEN Varianten fest unten links (12 px vom Rand, Safe-Area beachtet) und wandert nicht –
  * die Position wird als Inline-Stil mit !important gesetzt, Varianten können sie nicht verschieben.
  * Varianten halten die Ecke unten links frei: Fläche --menue-knopf-zone (64 px × 64 px ab der Ecke, zzgl.
@@ -824,6 +828,309 @@
     var f = fokussierbare();
     fokus(menue.huelle.querySelector('.v[aria-current]') || f[0]);
   });
+
+  // ======================================================================================
+  // Bildlupe: ein großes Bild bildschirmfüllend ansehen, hineinzoomen und verschieben
+  // ======================================================================================
+  // Öffnet sich auf jedem großen <img> (mindestens 40 % der kürzeren Fensterkante) durch Mausrad, Doppelklick,
+  // Doppeltipp oder die Zwei-Finger-Geste – in allen Ansichten, ohne dass sie etwas dafür tun müssen.
+  // In der Lupe: Mausrad / zwei Finger zoomen, ziehen verschiebt, Doppelklick wechselt zwischen ganz und nah,
+  // Tasten + − 0 und Pfeile, Esc oder ✕ schließt. Von Hand: Kalender.lupe(bildUrl).
+  var LUPE_STIL =
+    ':host{all:initial}' +
+    '.l{position:fixed;top:0;right:0;bottom:0;left:0;z-index:2147483640;overflow:hidden;background:rgba(8,10,16,.95);' +
+    'touch-action:none;cursor:grab;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}' +
+    '.l[hidden]{display:none}.l.zieht{cursor:grabbing}' +
+    'img{position:absolute;left:50%;top:50%;max-width:none;max-height:none;will-change:transform;pointer-events:none;-webkit-user-drag:none}' +
+    '.leiste{position:absolute;top:max(12px,env(safe-area-inset-top));right:max(12px,env(safe-area-inset-right));display:flex}' +
+    'button{width:46px;height:46px;margin:0 0 0 8px;padding:0;border-radius:50%;border:1.5px solid rgba(255,255,255,.75);background:rgba(22,26,36,.85);' +
+    'color:#fff;cursor:pointer;display:flex;align-items:center;justify-content:center;-webkit-appearance:none;appearance:none}' +
+    'button:hover{background:rgba(255,255,255,.22)}' +
+    'button:focus{outline:none}button:focus-visible{outline:3px solid #fff;outline-offset:2px}' +
+    'svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}' +
+    '.tipp{position:absolute;left:50%;bottom:max(18px,env(safe-area-inset-bottom));transform:translateX(-50%);max-width:calc(100% - 24px);padding:8px 14px;' +
+    'border-radius:999px;background:rgba(22,26,36,.88);color:#fff;font:500 14px/1.25 system-ui,-apple-system,"Segoe UI",Arial,sans-serif;text-align:center;' +
+    'transition:opacity .5s;pointer-events:none}' +
+    '.tipp.weg{opacity:0}';
+  var lupe = null;      // { wirt, wurzel, box, img, tipp, knoepfe, s, x, y, bw, bh, vorher, uhr }
+  var LUPE_MAX = 8;
+
+  function lupeBauen() {
+    var w = schattenWirt('kalender-lupe', LUPE_STIL);
+    var box = document.createElement('div');
+    box.className = 'l';
+    box.hidden = true;
+    box.setAttribute('role', 'dialog');
+    box.setAttribute('aria-modal', 'true');
+    box.setAttribute('aria-label', t('allgemein.lupe.titel', 'Bild vergrößert'));
+    box.innerHTML = '<img alt="">' +
+      '<div class="leiste">' +
+      '<button type="button" data-lupe="kleiner" aria-label="' + esc(t('allgemein.lupe.kleiner', 'Verkleinern')) + '">' + svg('<path d="M6 12h12"/>') + '</button>' +
+      '<button type="button" data-lupe="groesser" aria-label="' + esc(t('allgemein.lupe.groesser', 'Vergrößern')) + '">' + svg('<path d="M6 12h12M12 6v12"/>') + '</button>' +
+      '<button type="button" data-lupe="zu" aria-label="' + esc(t('allgemein.lupe.schliessen', 'Vergrößerung schließen')) + '">' + svg(ICON.zu) + '</button>' +
+      '</div><div class="tipp weg" aria-hidden="true"></div>';
+    w.wurzel.appendChild(box);
+    document.body.appendChild(w.wirt);
+    lupe = { wirt: w.wirt, wurzel: w.wurzel, box: box, img: box.querySelector('img'), tipp: box.querySelector('.tipp'),
+      knoepfe: box.querySelectorAll('button'), s: 1, x: 0, y: 0, bw: 0, bh: 0, offen: false };
+    lupe.img.addEventListener('load', lupeEinpassen);
+    box.addEventListener('click', function (e) {
+      var k = e.target.closest ? e.target.closest('[data-lupe]') : null;
+      if (!k) return;
+      var was = k.getAttribute('data-lupe');
+      if (was === 'zu') lupeSchliessen();
+      else lupeZoom(lupe.s * (was === 'groesser' ? 1.6 : 1 / 1.6), 0, 0);
+    });
+    // Maus: Rad zoomt zum Mauszeiger, ziehen verschiebt, Doppelklick wechselt
+    box.addEventListener('wheel', function (e) { e.preventDefault(); lupeRad(e); }, { passive: false });
+    box.addEventListener('dblclick', function (e) {
+      if (e.target.closest && e.target.closest('button')) return;
+      lupeWechsel(e.clientX, e.clientY);
+    });
+    box.addEventListener('mousedown', function (e) {
+      if (e.button !== 0 || (e.target.closest && e.target.closest('button'))) return;
+      e.preventDefault();
+      lupe.maus = { x: e.clientX, y: e.clientY, x0: lupe.x, y0: lupe.y, weg: 0 };
+      box.classList.add('zieht');
+    });
+    // nichts aus der Lupe an die Ansicht darunter weiterreichen
+    var typen = ['click', 'dblclick', 'mousedown', 'mouseup', 'pointerdown', 'pointerup', 'touchstart', 'touchend', 'wheel'];
+    for (var i = 0; i < typen.length; i++) w.wirt.addEventListener(typen[i], function (e) { e.stopPropagation(); }, { passive: true });
+  }
+
+  function lupeMitte() { return { x: window.innerWidth / 2, y: window.innerHeight / 2 }; }
+  function lupeEinpassen() {
+    if (!lupe) return;
+    var nb = lupe.img.naturalWidth || lupe.nb || 1, nh = lupe.img.naturalHeight || lupe.nh || 1;
+    var f = Math.min(window.innerWidth / nb, window.innerHeight / nh);
+    lupe.bw = nb * f; lupe.bh = nh * f;
+    lupe.img.style.width = lupe.bw + 'px';
+    lupe.img.style.height = lupe.bh + 'px';
+    lupeAnwenden();
+  }
+  function lupeAnwenden() {
+    var mx = Math.max(0, (lupe.bw * lupe.s - window.innerWidth) / 2), my = Math.max(0, (lupe.bh * lupe.s - window.innerHeight) / 2);
+    lupe.x = Math.max(-mx, Math.min(mx, lupe.x));
+    lupe.y = Math.max(-my, Math.min(my, lupe.y));
+    lupe.img.style.transform = 'translate(calc(-50% + ' + lupe.x.toFixed(1) + 'px), calc(-50% + ' + lupe.y.toFixed(1) + 'px)) scale(' + lupe.s.toFixed(4) + ')';
+  }
+  /** Zoom auf den Faktor s; der Bildpunkt unter (px, py) – gemessen ab Fenstermitte – bleibt an seiner Stelle */
+  function lupeZoom(s, px, py) {
+    s = Math.max(1, Math.min(LUPE_MAX, s));
+    var f = s / lupe.s;
+    lupe.x = px - (px - lupe.x) * f;
+    lupe.y = py - (py - lupe.y) * f;
+    lupe.s = s;
+    if (s <= 1.001) { lupe.x = 0; lupe.y = 0; }
+    lupeAnwenden();
+  }
+  function lupeRad(e) {
+    var m = lupeMitte(), einheit = e.deltaMode === 1 ? 32 : 1;
+    lupeZoom(lupe.s * Math.exp(-e.deltaY * einheit * (e.ctrlKey ? 0.012 : 0.0022)), e.clientX - m.x, e.clientY - m.y);
+  }
+  function lupeWechsel(cx, cy) {
+    var m = lupeMitte();
+    if (lupe.s > 1.05) lupeZoom(1, 0, 0); else lupeZoom(2.6, cx - m.x, cy - m.y);
+  }
+
+  function lupeOeffnen(url, quelle, finger) {
+    if (!url || !document.body) return;
+    if (!lupe) lupeBauen();
+    if (lupe.offen) return;
+    lupe.offen = true;
+    lupe.s = 1; lupe.x = 0; lupe.y = 0;
+    lupe.nb = quelle && quelle.naturalWidth; lupe.nh = quelle && quelle.naturalHeight;
+    lupe.vorher = aktivesTiefstes();
+    lupe.img.src = url;
+    lupe.box.hidden = false;
+    lupeEinpassen();
+    lupe.tipp.textContent = finger ? t('allgemein.lupe.tippFinger', 'Zwei Finger: zoomen · Ziehen: verschieben')
+      : t('allgemein.lupe.tippMaus', 'Mausrad: zoomen · Ziehen: verschieben · Esc: schließen');
+    lupe.tipp.classList.remove('weg');
+    clearTimeout(lupe.uhr);
+    lupe.uhr = setTimeout(function () { lupe.tipp.classList.add('weg'); }, 3200);
+    fokus(lupe.knoepfe[lupe.knoepfe.length - 1]);
+    window.addEventListener('resize', lupeEinpassen);
+  }
+  function lupeSchliessen() {
+    if (!lupe || !lupe.offen) return;
+    lupe.offen = false;
+    lupe.box.hidden = true;
+    lupe.box.classList.remove('zieht');
+    lupe.maus = lupe.finger = null;
+    lupe.img.removeAttribute('src');
+    window.removeEventListener('resize', lupeEinpassen);
+    if (lupe.vorher && lupe.vorher.focus) fokus(lupe.vorher);
+  }
+  function aktivesTiefstes() {           // fokussiertes Element, auch innerhalb offener Schatten-Wurzeln
+    var a = document.activeElement;
+    while (a && a.shadowRoot && a.shadowRoot.activeElement) a = a.shadowRoot.activeElement;
+    return a;
+  }
+
+  // ---------- Welches Bild liegt unter dem Zeiger/Finger? ----------
+  // Gesucht wird nicht das Ziel des Ereignisses (über dem Bild liegen oft Rahmen, Glanz oder Wischflächen), sondern das
+  // größte sichtbare <img> an dieser Stelle. Liegt eine Zeichenfläche darüber (Rubbelschicht, Geschenkpapier,
+  // Schneekugel), gilt das Bild als noch verdeckt – die Lupe soll nicht hindurchspicken.
+  function lupeZiel(e, x, y) {
+    var z = (e.composedPath && e.composedPath()[0]) || e.target;
+    if (lupe && z && (z === lupe.wirt || (z.getRootNode && z.getRootNode() === lupe.wurzel))) return null;
+    var wurzel = (z && z.getRootNode && z.getRootNode()) || document;
+    if (!wurzel.querySelectorAll || !wurzel.elementsFromPoint) wurzel = document;
+    var bilder = wurzel.querySelectorAll('img'), mindest = 0.4 * Math.min(window.innerWidth, window.innerHeight), best = null, flaeche = 0;
+    for (var i = 0; i < bilder.length; i++) {
+      var im = bilder[i], r = im.getBoundingClientRect();
+      if (x < r.left || x > r.right || y < r.top || y > r.bottom) continue;
+      if (im.naturalWidth < 300 || Math.max(r.width, r.height) < mindest || !(im.currentSrc || im.src)) continue;   // kleine Vorschauen nicht
+      if (im.checkVisibility && !im.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })) continue;
+      var vorher = im.style.pointerEvents;
+      im.style.pointerEvents = 'auto';                    // nur für die Abfrage: was liegt an dieser Stelle übereinander?
+      var stapel = wurzel.elementsFromPoint(x, y);
+      im.style.pointerEvents = vorher;
+      var platz = stapel.indexOf(im), frei = platz >= 0;
+      for (var j = 0; frei && j < platz; j++) if (stapel[j].tagName === 'CANVAS' || stapel[j].tagName === 'VIDEO') frei = false;
+      if (frei && r.width * r.height > flaeche) { flaeche = r.width * r.height; best = im; }
+    }
+    return best;
+  }
+  function lupeAus(e, finger, x, y) {
+    var z = lupeZiel(e, x, y);
+    if (!z || (menue && menue.offen)) return false;
+    lupeOeffnen(z.currentSrc || z.src, z, finger);
+    return true;
+  }
+
+  // Öffnen: Mausrad nach vorn, Doppelklick, zwei Finger oder Doppeltipp auf einem großen Bild
+  window.addEventListener('wheel', function (e) {
+    if ((lupe && lupe.offen) || e.deltaY >= 0) return;
+    if (!lupeAus(e, false, e.clientX, e.clientY)) return;
+    e.preventDefault(); e.stopPropagation();
+    lupeRad(e);
+  }, { capture: true, passive: false });
+  window.addEventListener('dblclick', function (e) {
+    if (lupe && lupe.offen) return;
+    if (!lupeAus(e, false, e.clientX, e.clientY)) return;
+    e.preventDefault(); e.stopPropagation();
+    lupeWechsel(e.clientX, e.clientY);
+  }, true);
+
+  // ---------- Finger: zwei Finger zoomen und verschieben, einer verschiebt, Doppeltipp wechselt ----------
+  var letzterTipp = { zeit: 0, x: 0, y: 0 };
+  function fingerStand(e) {
+    var a = e.touches[0], b = e.touches[1], m = lupeMitte();
+    if (b) return { n: 2, cx: (a.clientX + b.clientX) / 2 - m.x, cy: (a.clientY + b.clientY) / 2 - m.y,
+      d: Math.max(1, Math.sqrt(Math.pow(a.clientX - b.clientX, 2) + Math.pow(a.clientY - b.clientY, 2))) };
+    return { n: 1, cx: a.clientX - m.x, cy: a.clientY - m.y, d: 0 };
+  }
+  function inLupenKnopf(e) {
+    var z = (e.composedPath && e.composedPath()[0]) || e.target;
+    return !!(lupe && z && z.closest && lupe.wurzel.contains && lupe.wurzel.contains(z) && z.closest('button'));
+  }
+  window.addEventListener('touchstart', function (e) {
+    if (!(lupe && lupe.offen)) {
+      if (e.touches.length !== 2) return;                         // zwei Finger auf einem großen Bild → Lupe
+      if (!lupeAus(e, true, (e.touches[0].clientX + e.touches[1].clientX) / 2, (e.touches[0].clientY + e.touches[1].clientY) / 2)) return;
+    }
+    if (inLupenKnopf(e)) return;
+    if (e.cancelable) e.preventDefault();
+    e.stopPropagation();
+    lupe.finger = fingerStand(e);
+    lupe.finger.weg = 0; lupe.finger.start = Date.now();
+  }, { capture: true, passive: false });
+  window.addEventListener('touchmove', function (e) {
+    if (!(lupe && lupe.offen) || !lupe.finger) return;
+    if (e.cancelable) e.preventDefault();
+    e.stopPropagation();
+    var alt = lupe.finger, neu = fingerStand(e);
+    if (neu.n === alt.n) {
+      if (neu.n === 2) lupeZoom(lupe.s * neu.d / alt.d, neu.cx, neu.cy);
+      lupe.x += neu.cx - alt.cx; lupe.y += neu.cy - alt.cy;
+      lupeAnwenden();
+    }
+    neu.weg = alt.weg + Math.abs(neu.cx - alt.cx) + Math.abs(neu.cy - alt.cy); neu.start = alt.start;
+    lupe.finger = neu;
+  }, { capture: true, passive: false });
+  function fingerEnde(e) {
+    if (!(lupe && lupe.offen) || !lupe.finger) return;
+    if (inLupenKnopf(e)) return;
+    if (e.cancelable) e.preventDefault();
+    e.stopPropagation();
+    var f = lupe.finger;
+    if (e.touches.length) { lupe.finger = fingerStand(e); lupe.finger.weg = f.weg + 99; lupe.finger.start = f.start; return; }
+    lupe.finger = null;
+    if (f.n === 1 && f.weg < 12 && Date.now() - f.start < 320) {       // kurzer Tipp: zweiter Tipp in Folge wechselt die Größe
+      var m = lupeMitte(), jetzt = Date.now();
+      if (jetzt - letzterTipp.zeit < 340 && Math.abs(f.cx - letzterTipp.x) < 40 && Math.abs(f.cy - letzterTipp.y) < 40) {
+        letzterTipp.zeit = 0;
+        lupeWechsel(f.cx + m.x, f.cy + m.y);
+      } else letzterTipp = { zeit: jetzt, x: f.cx, y: f.cy };
+    }
+  }
+  window.addEventListener('touchend', fingerEnde, { capture: true, passive: false });
+  window.addEventListener('touchcancel', fingerEnde, { capture: true, passive: false });
+  // Doppeltipp auf ein großes Bild öffnet die Lupe (zwei kurze Tipps auf dieselbe Stelle)
+  var tippAuf = { zeit: 0, x: 0, y: 0 };
+  window.addEventListener('touchend', function (e) {
+    if ((lupe && lupe.offen) || e.touches.length || !e.changedTouches || e.changedTouches.length !== 1) return;
+    var c = e.changedTouches[0], jetzt = Date.now();
+    if (!lupeZiel(e, c.clientX, c.clientY)) { tippAuf.zeit = 0; return; }
+    if (jetzt - tippAuf.zeit < 340 && Math.abs(c.clientX - tippAuf.x) < 40 && Math.abs(c.clientY - tippAuf.y) < 40) {
+      tippAuf.zeit = 0;
+      if (lupeAus(e, true, c.clientX, c.clientY)) { if (e.cancelable) e.preventDefault(); lupeWechsel(c.clientX, c.clientY); }
+    } else tippAuf = { zeit: jetzt, x: c.clientX, y: c.clientY };
+  }, { capture: true, passive: false });
+
+  // ---------- Maus ziehen ----------
+  window.addEventListener('mousemove', function (e) {
+    if (!(lupe && lupe.offen && lupe.maus)) return;
+    var m = lupe.maus;
+    m.weg = Math.max(m.weg, Math.abs(e.clientX - m.x) + Math.abs(e.clientY - m.y));
+    lupe.x = m.x0 + e.clientX - m.x; lupe.y = m.y0 + e.clientY - m.y;
+    lupeAnwenden();
+  }, true);
+  window.addEventListener('mouseup', function () {
+    if (!(lupe && lupe.maus)) return;
+    lupe.maus = null;
+    lupe.box.classList.remove('zieht');
+  }, true);
+
+  // ---------- Tasten (vor allen anderen Hörern: die Ansicht darunter bekommt nichts mit) ----------
+  window.addEventListener('keydown', function (e) {
+    if (!(lupe && lupe.offen)) return;
+    var k = e.key, schritt = 80;
+    if (k === 'Escape' || k === 'Esc') lupeSchliessen();
+    else if (k === '+' || k === '=') lupeZoom(lupe.s * 1.4, 0, 0);
+    else if (k === '-' || k === '_') lupeZoom(lupe.s / 1.4, 0, 0);
+    else if (k === '0') lupeZoom(1, 0, 0);
+    else if (k === 'ArrowLeft') { lupe.x += schritt; lupeAnwenden(); }
+    else if (k === 'ArrowRight') { lupe.x -= schritt; lupeAnwenden(); }
+    else if (k === 'ArrowUp') { lupe.y += schritt; lupeAnwenden(); }
+    else if (k === 'ArrowDown') { lupe.y -= schritt; lupeAnwenden(); }
+    else if (k === 'Tab') {                                           // Fokus bleibt bei den drei Knöpfen
+      var i = Array.prototype.indexOf.call(lupe.knoepfe, lupe.wurzel.activeElement), n = lupe.knoepfe.length;
+      fokus(lupe.knoepfe[(i + (e.shiftKey ? n - 1 : 1) + n) % n]);
+    } else if (k === 'Enter' || k === ' ') return;                    // Knopf auslösen lassen
+    e.preventDefault();
+    if (e.stopImmediatePropagation) e.stopImmediatePropagation(); else e.stopPropagation();
+  }, true);
+  window.addEventListener('keyup', function (e) {
+    if (lupe && lupe.offen) { if (e.stopImmediatePropagation) e.stopImmediatePropagation(); else e.stopPropagation(); }
+  }, true);
+
+  // Zeiger-Ereignisse der Ansicht darunter: Solange die Lupe offen ist, kommt nichts durch. Ein Loslassen wird der
+  // Ansicht als „abgebrochen“ gemeldet, damit sie aus der Zoomgeste keine Wischgeste macht.
+  ['pointerdown', 'pointermove', 'pointerup'].forEach(function (typ) {
+    window.addEventListener(typ, function (e) {
+      if (!(lupe && lupe.offen) || e.target === lupe.wirt) return;
+      e.stopPropagation();
+      if (typ !== 'pointerup' || !e.target || !window.PointerEvent) return;
+      try {
+        e.target.dispatchEvent(new PointerEvent('pointercancel', { pointerId: e.pointerId, pointerType: e.pointerType, isPrimary: e.isPrimary, bubbles: true }));
+      } catch (f) { /* alte Browser */ }
+    }, true);
+  });
+
+  K.lupe = function (url) { lupeOeffnen(url, null, false); };
 
   window.Kalender = K;
 })();

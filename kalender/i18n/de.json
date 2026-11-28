@@ -26,6 +26,14 @@
       "testdatum": "Testdatum: {datum}",
       "testdatumAktiv": "Testdatum aktiv: {datum}"
     },
+    "lupe": {
+      "groesser": "Vergrößern",
+      "kleiner": "Verkleinern",
+      "schliessen": "Vergrößerung schließen",
+      "tippFinger": "Zwei Finger: zoomen · Ziehen: verschieben",
+      "tippMaus": "Mausrad: zoomen · Ziehen: verschieben · Esc: schließen",
+      "titel": "Bild vergrößert"
+    },
     "menue": {
       "ansichtWaehlen": "Ansicht wählen",
       "bleibtErhalten": "Was schon geöffnet ist, bleibt beim Wechseln erhalten.",
