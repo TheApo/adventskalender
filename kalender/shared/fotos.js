@@ -17,6 +17,7 @@
  *   ganz(tag, px=480)      ganzes Bild, nie beschnitten: px = lange Kante; px ≤ 640 → Größe 's' (640 px), sonst 'm' (1000 px)
  *   verhaeltnis(tag)       Seitenverhältnis Breite : Höhe des Bildes (Platzhalter: 1)
  *   einzelbilder(tag)      Array der Einzelfoto-URLs (Größe wie bild) oder [bild(tag)], wenn es keine gibt
+ *   alle(tag)              alle Fotos des Tages zum Durchblättern: bild(tag) zuerst, dann die Einzelfotos
  *   titel(tag)             Bildunterschrift ('' wenn keine)
  *   farbe(tag)             Leitfarbe des Tages als Hex (Durchschnittsfarbe des Bildes)
  * Zusätzlich (neu, optional):
@@ -555,6 +556,15 @@
     return [bild(t)];
   }
 
+  // Alle Fotos des Tages zum Durchblättern: das Tagesbild zuerst, dann die Einzelfotos aus bilder/<tag>/.
+  // Ohne Collage ist das erste Einzelfoto schon das Tagesbild (ausEinzel) und kommt nicht doppelt.
+  function alle(tag) {
+    var t = ganzzahl(tag), d = freieDaten(t);
+    if (!einzelAnzahl(d) || !EINZEL_URL) return [bild(t)];
+    var e = einzelbilder(t);
+    return [bild(t)].concat(d.ausEinzel ? e.slice(1) : e);
+  }
+
   function format(tag) {
     var d = mitBild(ganzzahl(tag)), w = d ? +d.w : 0, h = d ? +d.h : 0;
     if (d && (d.format === 'hoch' || d.format === 'quadrat')) return d.format;
@@ -621,6 +631,7 @@
     ganz: ganz,
     verhaeltnis: verhaeltnis,
     einzelbilder: einzelbilder,
+    alle: alle,
     titel: titel,
     farbe: farbe,
     hatBild: function (tag) { return !!mitBild(ganzzahl(tag)); },

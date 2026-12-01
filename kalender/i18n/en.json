@@ -85,7 +85,8 @@
       "schliessen": "Close enlarged view",
       "tippFinger": "Two fingers: zoom · Drag: move",
       "tippMaus": "Mouse wheel: zoom · Drag: move · Esc: close"
-    }
+    },
+    "bildVon": "Picture {i} of {n}"
   },
   "tueren": {
     "ansage": {
@@ -100,8 +101,9 @@
       "titel": "Photo view",
       "weiter": "Next picture",
       "wischen": "Swipe to browse",
-      "zaehler": "Picture {n} of {gesamt}",
-      "zurueck": "Previous picture"
+      "zaehler": "Door {n} of {gesamt}",
+      "zurueck": "Previous picture",
+      "nochmal": "Open the door again"
     },
     "fahne": {
       "heute": "Today",
@@ -154,7 +156,8 @@
       "schliessen": "Close photo view",
       "weiter": "Next picture",
       "zaehler": "{n} of {gesamt} opened",
-      "zurueck": "Previous picture"
+      "zurueck": "Previous picture",
+      "nochmal": "Open the bauble again"
     },
     "baum": "24 Christmas baubles, one for each day until Christmas Eve",
     "etikett": {
@@ -222,7 +225,9 @@
       "laden": "Fetching photo …",
       "schliessen": "Close photo view",
       "weiter": "Next photo, day {n}",
-      "zurueck": "Previous photo, day {n}"
+      "zurueck": "Previous photo, day {n}",
+      "bildNr": "Picture {n}",
+      "nochmal": "Light the candle again"
     },
     "buehne": "Advent wreath with 24 candles. Swipe sideways to turn it.",
     "heiligabend": "Christmas Eve",
@@ -301,8 +306,9 @@
       "laden": "Loading picture …",
       "schliessen": "Close photo view",
       "weiter": "Next picture",
-      "zaehler": "Picture {n} of {gesamt}",
-      "zurueck": "Previous picture"
+      "zaehler": "Ticket {n} of {gesamt}",
+      "zurueck": "Previous picture",
+      "nochmal": "Scratch again"
     },
     "bildAnsehen": "View picture",
     "dezember": "December",
@@ -381,7 +387,8 @@
       "weiter": "Next photo",
       "wischen": "swipe to browse",
       "zaehler": "Photo {n} of {gesamt}",
-      "zurueck": "Previous photo"
+      "zurueck": "Previous photo",
+      "nochmal": "Open again"
     },
     "buehne": {
       "collage": "View collage",
@@ -590,7 +597,10 @@
         "one": "1 photo opened",
         "other": "{n} photos opened"
       },
-      "zurueck": "Previous day"
+      "zurueck": "Previous day",
+      "nochmal": "Shake again",
+      "fotoZurueck": "Previous photo",
+      "fotoWeiter": "Next photo"
     },
     "dran": "Globe {n} is due on {datum}.",
     "erstSchuetteln": "Shake it first – the photo is still snowed in.",
@@ -791,6 +801,12 @@
       "offen": "opened",
       "verpasst": "missed, catch up now",
       "zu": "still closed"
+    },
+    "kugel": {
+      "nochmal": "Open the bauble again"
+    },
+    "stern": {
+      "nochmal": "Light the star again"
     }
   },
   "geschenk": {

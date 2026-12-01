@@ -218,7 +218,7 @@ button:focus-visible { outline: 2px solid var(--glut); outline-offset: 3px; }
 /* ---------- Bildansicht ---------- */
 .ansicht {
   position: fixed; inset: 0; z-index: 100;
-  display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: 10px;
+  display: grid; grid-template-rows: auto minmax(0, 1fr) auto auto; gap: 10px;
   padding: calc(env(safe-area-inset-top) + 12px) calc(env(safe-area-inset-right) + 12px) calc(env(safe-area-inset-bottom) + 10px) calc(env(safe-area-inset-left) + 12px);
   background:
     radial-gradient(110% 60% at 50% 104%, rgba(170,80,20,.38), rgba(0,0,0,0) 62%),
@@ -231,6 +231,7 @@ button:focus-visible { outline: 2px solid var(--glut); outline-offset: 3px; }
 .a-kopf { display: flex; align-items: flex-start; gap: 12px; padding: 0 2px; }
 .a-texte { flex: 1 1 auto; min-width: 0; padding-top: 2px; }
 .a-datum { margin: 0; font-size: 14.5px; color: var(--glut); }
+.a-bildvon { display: block; margin-top: 2px; font-size: 15.5px; font-weight: 500; color: var(--wachs); }
 .a-titel {
   margin: 2px 0 0;
   font: italic 480 23px/1.15 var(--schrift-titel);
@@ -303,6 +304,8 @@ button:focus-visible { outline: 2px solid var(--glut); outline-offset: 3px; }
 #a-zurueck { justify-self: start; }
 #a-weiter { justify-self: end; }
 .a-nav.weg { visibility: hidden; }
+.a-nochmal { justify-self: center; }
+.a-nochmal[hidden] { display: none; }
 .a-kerze { display: flex; flex-direction: column; align-items: center; gap: 0; }
 .a-kerze canvas { width: 40px; height: 54px; display: block; }
 .a-kerze span { font: 500 14px/1 var(--schrift-text); color: rgba(245,234,214,.75); margin-top: 2px; }
@@ -438,6 +441,7 @@ button:focus-visible { outline: 2px solid var(--glut); outline-offset: 3px; }
           <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3l5 5-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
         </button>
       </div>
+      <button class="a-nav a-nochmal" id="a-nochmal" type="button" data-i18n="kranz.ansicht.nochmal">Kerze nochmal anzünden</button>
     </div>
   </aside>
 </div>
@@ -491,7 +495,7 @@ button:focus-visible { outline: 2px solid var(--glut); outline-offset: 3px; }
   var statusEl = $('status'), ansage = $('ansage');
   var ansicht = $('ansicht'), aBuehne = $('a-buehne'), aRahmen = $('a-rahmen'), aBild = $('a-bild');
   var aLicht = $('a-licht'), aGlut = $('a-glut'), aDatum = $('a-datum'), aTitel = $('a-titel');
-  var aZu = $('a-zu'), aZurueck = $('a-zurueck'), aWeiter = $('a-weiter');
+  var aZu = $('a-zu'), aZurueck = $('a-zurueck'), aWeiter = $('a-weiter'), aNochmal = $('a-nochmal');
   var aZurueckT = $('a-zurueck-t'), aWeiterT = $('a-weiter-t'), aTag = $('a-tag');
   var aFlamme = $('a-flamme'), aCtx = aFlamme.getContext('2d');
   var aLaden = $('a-laden'), aLadenBild = $('a-laden-bild');
@@ -519,6 +523,8 @@ button:focus-visible { outline: 2px solid var(--glut); outline-offset: 3px; }
     var r = m ? parseInt(m[1], 16) : 150, g = m ? parseInt(m[2], 16) : 96, b = m ? parseInt(m[3], 16) : 52;
     return 'rgba(' + Math.round(r * 0.45 + 140) + ',' + Math.round(g * 0.45 + 80) + ',' + Math.round(b * 0.45 + 28) + ',0.62)';
   }
+  // alle Fotos eines Tages zum Durchblättern (Tagesbild zuerst); der Prototyp kennt F.alle nicht
+  function fotosVon(t) { try { return (F.alle ? F.alle(t) : null) || [F.bild(t)]; } catch (e) { return [F.bild(t)]; } }
   var vorschauFertig = {}; // Tag → schon geladene Vorschau-URL (dient als verschwommener Ladegrund)
 
   // ------------------------------------------------------------------
@@ -1760,7 +1766,7 @@ button:focus-visible { outline: 2px solid var(--glut); outline-offset: 3px; }
 
   // ------------------------------------------------------------------
   // Bildansicht
-  var AN = { offen: false, tag: 0, modal: true, anim: false, zurueck: null, q: 0 };
+  var AN = { offen: false, tag: 0, f: 0, modal: true, anim: false, zurueck: null, q: 0 }; // f = Foto im Tag (0 = Tagesbild)
   function fotoGroesse() {
     var b = aBuehne.getBoundingClientRect(), pad = 5;
     // echtes Seitenverhältnis: nach dem Laden aus dem Bild selbst, vorher aus den Metadaten
@@ -1783,7 +1789,7 @@ button:focus-visible { outline: 2px solid var(--glut); outline-offset: 3px; }
     aRahmen.classList.remove('laedt'); aRahmen.removeAttribute('aria-busy');
   }
   function ansichtBild(t) {
-    var url = F.bild(t);
+    var url = fotosVon(t)[AN.f] || F.bild(t);
     var nr = ++aBildNr, fehler = 0;
     if (aBild.getAttribute('src') === url && aBild.complete && aBild.naturalWidth > 0 && !aBild.hasAttribute('data-platzhalter')) {
       // dasselbe Bild ist schon fertig da (z. B. neu dargestellt nach einem Datumswechsel)
@@ -1795,7 +1801,7 @@ button:focus-visible { outline: 2px solid var(--glut); outline-offset: 3px; }
     AN.q = 0;
     aRahmen.classList.add('laedt'); aRahmen.setAttribute('aria-busy', 'true');
     aLaden.style.setProperty('--laden-farbe', ladeFarbe(t));
-    aLadenBild.style.backgroundImage = vorschauFertig[t] ? 'url("' + String(vorschauFertig[t]).replace(/["\\\n\r]/g, '') + '")' : 'none';
+    aLadenBild.style.backgroundImage = vorschauFertig[t] && !AN.f ? 'url("' + String(vorschauFertig[t]).replace(/["\\\n\r]/g, '') + '")' : 'none';
     aBild.onload = function () {
       if (nr !== aBildNr) return;
       var q = aBild.naturalWidth && aBild.naturalHeight ? clamp(aBild.naturalWidth / aBild.naturalHeight, 0.4, 2.5) : 0;
@@ -1820,8 +1826,9 @@ button:focus-visible { outline: 2px solid var(--glut); outline-offset: 3px; }
     aBild.removeAttribute('data-platzhalter');
     aBild.src = url;
   }
-  function ansichtInhalt(t) {
-    AN.tag = t;
+  function ansichtInhalt(t, f) {
+    var fotos = fotosVon(t);
+    AN.tag = t; AN.f = f = clamp(f || 0, 0, fotos.length - 1);
     var zus = t === 24 ? ' · ' + tx('kranz.heiligabend', 'Heiligabend') : (K.istSonntag(t) ? ' · ' + tx('kranz.advent', '{n}. Advent', { n: K.adventsSonntag(t) }) : '');
     var titel = fotoTitel(t);
     if (titel) { aDatum.textContent = K.datumText(t) + zus; aTitel.textContent = titel; }
@@ -1830,21 +1837,34 @@ button:focus-visible { outline: 2px solid var(--glut); outline-offset: 3px; }
       aDatum.textContent = (t === H ? tx('kranz.heute', 'Heute') : tx('kranz.tag', 'Tag {n}', { n: t })) + zus;
       aTitel.textContent = K.datumText(t);
     }
+    if (fotos.length > 1) {   // eigene Zeile: „Bild 2 von 4“
+      var bv = document.createElement('span'); bv.className = 'a-bildvon';
+      bv.textContent = tx('allgemein.bildVon', 'Bild {i} von {n}', { i: f + 1, n: fotos.length });
+      aDatum.appendChild(bv);
+    }
     aBild.alt = titel ? tx('kranz.ansicht.altTitel', 'Foto vom {n}. Dezember: {titel}', { n: t, titel: titel }) : tx('kranz.ansicht.alt', 'Foto vom {n}. Dezember', { n: t });
     ansichtBild(t);
     aTag.textContent = tx('kranz.tag', 'Tag {n}', { n: t });
     var liste = offeneTage(), i = liste.indexOf(t);
-    var vor = i > 0 ? liste[i - 1] : 0, nach = i >= 0 && i < liste.length - 1 ? liste[i + 1] : 0;
+    var vorTag = i > 0 ? liste[i - 1] : 0, nachTag = i >= 0 && i < liste.length - 1 ? liste[i + 1] : 0;
+    // die Pfeile gehen erst durch die Fotos des Tages, dann zum Nachbartag – vor/nach = Tag, in dem das Ziel liegt
+    var imTagVor = f > 0, imTagNach = f < fotos.length - 1;
+    var vor = imTagVor ? t : vorTag, nach = imTagNach ? t : nachTag;
     aZurueck.classList.toggle('weg', !vor); aZurueck.disabled = !vor;
     aWeiter.classList.toggle('weg', !nach); aWeiter.disabled = !nach;
-    aZurueckT.textContent = vor ? tx('kranz.tag', 'Tag {n}', { n: vor }) : '';
+    aZurueckT.textContent = imTagVor ? tx('kranz.ansicht.bildNr', 'Bild {n}', { n: f }) : vor ? tx('kranz.tag', 'Tag {n}', { n: vor }) : '';
     if ((document.activeElement === aWeiter && !nach) || (document.activeElement === aZurueck && !vor)) (nach ? aWeiter : vor ? aZurueck : ansicht).focus({ preventScroll: true });
-    aWeiterT.textContent = nach ? tx('kranz.tag', 'Tag {n}', { n: nach }) : '';
+    aWeiterT.textContent = imTagNach ? tx('kranz.ansicht.bildNr', 'Bild {n}', { n: f + 2 }) : nach ? tx('kranz.tag', 'Tag {n}', { n: nach }) : '';
     aZurueck.setAttribute('aria-label', vor ? tx('kranz.ansicht.zurueck', 'Vorheriges Foto, Tag {n}', { n: vor }) : tx('kranz.ansicht.keinZurueck', 'Kein vorheriges Foto'));
     aWeiter.setAttribute('aria-label', nach ? tx('kranz.ansicht.weiter', 'Nächstes Foto, Tag {n}', { n: nach }) : tx('kranz.ansicht.keinWeiter', 'Kein nächstes Foto'));
     fotoGroesse();
-    var nb = [vor, nach];
-    setTimeout(function () { for (var j = 0; j < nb.length; j++) if (nb[j]) { try { F.bild(nb[j]); } catch (e) { } } }, 450);
+    // vorladen, wohin die Pfeile wirklich führen: nächstes/voriges Foto, sonst Nachbartag (rückwärts dessen letztes Foto)
+    setTimeout(function () {
+      try {
+        var nb = [imTagNach ? fotos[f + 1] : nachTag ? F.bild(nachTag) : '', imTagVor ? fotos[f - 1] : vorTag ? fotosVon(vorTag).pop() : ''];
+        for (var j = 0; j < nb.length; j++) if (nb[j]) new Image().src = nb[j];
+      } catch (e) { }
+    }, 450);
   }
   function modalSetzen(an) {
     kopf.inert = an; buehne.inert = an; panel.inert = an;
@@ -1923,20 +1943,28 @@ button:focus-visible { outline: 2px solid var(--glut); outline-offset: 3px; }
       aRahmen.animate([{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none' }], { duration: 260, easing: 'ease-out' });
     };
   }
+  function amRand(dir) {   // gibt es in dieser Richtung weder ein weiteres Foto des Tages noch einen weiteren Tag?
+    var liste = offeneTage(), j = liste.indexOf(AN.tag) + dir, f = AN.f + dir;
+    return (f < 0 || f >= fotosVon(AN.tag).length) && (j < 0 || j >= liste.length);
+  }
   function blaettern(dir) {
     if (!AN.offen) return;
-    var liste = offeneTage(), i = liste.indexOf(AN.tag), j = i + dir;
-    if (j < 0 || j >= liste.length) {
+    if (amRand(dir)) {
       if (!RM && aRahmen.animate) aRahmen.animate([{ transform: 'translateX(0)' }, { transform: 'translateX(' + (-dir * 18) + 'px)' }, { transform: 'translateX(0)' }], { duration: 260, easing: 'ease-out' });
       return;
     }
-    var neu = liste[j];
-    waehle(neu, true, false, true);
-    if (RM || !aRahmen.animate) { ansichtInhalt(neu); return; }
+    var neu = AN.tag, f = AN.f + dir;
+    if (f < 0 || f >= fotosVon(neu).length) {   // Tag wechseln; rückwärts beim letzten Foto des Vortags ankommen
+      var liste = offeneTage();
+      neu = liste[liste.indexOf(AN.tag) + dir];
+      f = dir < 0 ? fotosVon(neu).length - 1 : 0;
+      waehle(neu, true, false, true);
+    }
+    if (RM || !aRahmen.animate) { ansichtInhalt(neu, f); return; }
     var weg = aRahmen.animate([{ transform: aRahmen.style.transform || 'none', opacity: 1 }, { transform: 'translateX(' + (-dir * 34) + '%)', opacity: 0 }], { duration: 170, easing: 'ease-in', fill: 'forwards' });
     weg.onfinish = function () {
       aRahmen.style.transform = '';
-      ansichtInhalt(neu);
+      ansichtInhalt(neu, f);
       weg.cancel();
       aRahmen.animate([{ transform: 'translateX(' + (dir * 30) + '%)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 280, easing: 'cubic-bezier(.2,.8,.3,1)' });
     };
@@ -2111,6 +2139,18 @@ button:focus-visible { outline: 2px solid var(--glut); outline-offset: 3px; }
   aZu.addEventListener('click', fotoSchliessen);
   aZurueck.addEventListener('click', function () { blaettern(-1); });
   aWeiter.addEventListener('click', function () { blaettern(1); });
+  // „Nochmal“: Die Kerze des angesehenen Tages geht für diese Sitzung wieder aus (gespeichert bleibt sie an) und
+  // wird wie beim ersten Mal angezündet – danach steigt wieder das Foto auf.
+  aNochmal.hidden = !K.nochmal;
+  aNochmal.addEventListener('click', function () {
+    var t = AN.tag;
+    if (!AN.offen || !K.nochmal) return;
+    fotoSchliessen();
+    K.nochmal(t);            // onChange → neuerTag: der Tag gilt wieder als ungeöffnet
+    zustaendeSetzen(false);  // ohne die Eingangs-Kaskade aller Kerzen – nur diese eine ist aus
+    if (!RM) rauchStart(t, 1.9, 0.7);
+    waehle(t, true, true);   // neuerTag dreht zu „heute“ – zurück zur Kerze, die neu angezündet wird
+  });
 
   // Wischen in der Bildansicht
   var wisch = null;
@@ -2125,9 +2165,7 @@ button:focus-visible { outline: 2px solid var(--glut); outline-offset: 3px; }
       if (Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy)) { wisch.aktiv = true; try { aBuehne.setPointerCapture(e.pointerId); } catch (er) { } }
       else return;
     }
-    var liste = offeneTage(), i = liste.indexOf(AN.tag);
-    var rand = (dx > 0 && i <= 0) || (dx < 0 && i >= liste.length - 1);
-    wisch.dx = rand ? dx * 0.3 : dx;
+    wisch.dx = dx && amRand(dx < 0 ? 1 : -1) ? dx * 0.3 : dx;
     aRahmen.style.transform = 'translateX(' + wisch.dx.toFixed(1) + 'px) rotate(' + (wisch.dx * 0.012).toFixed(2) + 'deg)';
   });
   function wischEnde(e) {
@@ -2154,7 +2192,7 @@ button:focus-visible { outline: 2px solid var(--glut); outline-offset: 3px; }
       if (e.key === 'ArrowRight') { e.preventDefault(); blaettern(1); return; }
       if (e.key === 'ArrowLeft') { e.preventDefault(); blaettern(-1); return; }
       if (e.key === 'Tab' && AN.modal) {
-        var f = [aZu, aZurueck, aWeiter].filter(function (b) { return !b.disabled; });
+        var f = [aZu, aZurueck, aWeiter, aNochmal].filter(function (b) { return !b.disabled && !b.hidden; });
         var i = f.indexOf(document.activeElement);
         e.preventDefault();
         var n = e.shiftKey ? (i <= 0 ? f.length - 1 : i - 1) : (i + 1) % f.length;
@@ -2203,7 +2241,7 @@ button:focus-visible { outline: 2px solid var(--glut); outline-offset: 3px; }
     for (var b = 1; b <= 24; b++) buttons[b].tabIndex = b === t ? 0 : -1;
     dreheZu(t <= 23 ? t : 23, eingang === 'erst');
     panelAktualisieren(); statusAktualisieren();
-    if (AN.offen) ansichtInhalt(AN.tag);
+    if (AN.offen) ansichtInhalt(AN.tag, AN.f);
     domDirty = true;
     anfordern();
   }

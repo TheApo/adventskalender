@@ -2316,9 +2316,11 @@ html.vollansicht .weiter-unten { display: none; }
   /* ================================================================
      Bildansicht
      ================================================================ */
-  var A = { liste: [], i: 0, opener: null, zug: null, token: 0 };
+  var A = { liste: [], i: 0, f: 0, opener: null, zug: null, token: 0 };   // f = Foto-Index im Tag (0 = Tagesbild)
+  // Alle Fotos eines Tages (Tagesbild zuerst): Blättern geht erst durch sie, dann zum nächsten Tag
+  function fotosVon(t) { return sicher(function () { return F.alle ? F.alle(t) : [F.bild(t)]; }) || ['']; }
   function oeffneAnsicht(t, opener) {
-    A.liste = K.geoeffnet(); A.i = A.liste.indexOf(t);
+    A.liste = K.geoeffnet(); A.i = A.liste.indexOf(t); A.f = 0;
     if (A.i < 0) return;
     A.opener = opener || document.activeElement;
     A.offen = true;
@@ -2367,17 +2369,23 @@ html.vollansicht .weiter-unten { display: none; }
     el.aPlatz.hidden = false;
     platzAnpassen();
   }
-  // Großes Bild (F.bild) nur hier – und zusätzlich höchstens die beiden Nachbarn vorladen
+  // Großes Bild (F.bild bzw. F.alle) nur hier – und zusätzlich höchstens die beiden Nachbarn vorladen
   function setzeAnsicht(t, sofort) {
-    var titel = titelVon(t), mein = ++A.token, url = sicher(function () { return F.bild(t); });
+    var titel = titelVon(t), mein = ++A.token, fotos = fotosVon(t), f = A.f = Math.max(0, Math.min(fotos.length - 1, A.f || 0)), url = fotos[f] || '';
+    var bildVon = fotos.length > 1 ? tx('allgemein.bildVon', 'Bild {i} von {n}', { i: f + 1, n: fotos.length }) : '';
     el.aTitel.textContent = titel || tx('geschenk.tag', 'Tag {n}', { n: t });
     el.aTitel.classList.toggle('lang', titel.split(/\s+/).some(function (wort) { return wort.length > 14; }));
     el.aDatum.textContent = titel ? tx('geschenk.ansicht.tagDatum', 'Tag {n} – {datum}', { n: t, datum: K.datumText(t) }) : K.datumText(t);
     el.aZaehler.textContent = tx('geschenk.ansicht.zaehler', '{n} von {gesamt}', { n: A.i + 1, gesamt: A.liste.length });
-    el.zurueck.disabled = A.i <= 0; el.weiter.disabled = A.i >= A.liste.length - 1;
+    if (bildVon) {   // eigene Zeile: „Bild 2 von 4“
+      var bv = document.createElement('span'); bv.style.display = 'block'; bv.textContent = bildVon;
+      el.aDatum.appendChild(bv);
+    }
+    el.zurueck.disabled = amRand(-1); el.weiter.disabled = amRand(1);
     el.aBild.classList.add('laedt-noch');
     el.aBild.alt = titel ? tx('geschenk.ansicht.altTitel', 'Fotocollage von Tag {n}: {titel}', { n: t, titel: titel }) : tx('geschenk.ansicht.alt', 'Fotocollage von Tag {n}', { n: t });
-    A.form = seitenVerhaeltnis(t);
+    if (bildVon) el.aBild.alt += ' – ' + bildVon;
+    A.form = f ? 1 : seitenVerhaeltnis(t);   // Form der weiteren Fotos ist vorab nicht bekannt
     el.aPlatz.style.setProperty('--fb', farbeVon(t));
     el.aPlatz.hidden = true;
     // kurz warten: Bilder aus dem Speicher sollen nicht mit einem Ladezustand aufblitzen
@@ -2389,7 +2397,9 @@ html.vollansicht .weiter-unten { display: none; }
       if (url.indexOf('data:') !== 0) vkErneuern(t); // Netz ist (wieder) da → Platzhalter im Regal ersetzen
       setTimeout(function () {
         if (mein !== A.token || !el.ansicht.open) return;
-        [A.liste[A.i + 1], A.liste[A.i - 1]].forEach(function (n) { if (n && K.istGeoeffnet(n)) ladeBild(sicher(function () { return F.bild(n); })).catch(function () { /* egal */ }); });
+        var vor = A.liste[A.i + 1], rueck = A.liste[A.i - 1];   // nächstes/voriges Foto des Tages, sonst der Nachbartag
+        [f + 1 < fotos.length ? fotos[f + 1] : vor && K.istGeoeffnet(vor) ? fotosVon(vor)[0] : '',
+          f > 0 ? fotos[f - 1] : rueck && K.istGeoeffnet(rueck) ? fotosVon(rueck).pop() : ''].forEach(function (u) { if (u) ladeBild(u).catch(function () { /* egal */ }); });
       }, 350);
     }, function () {
       if (mein !== A.token) return;
@@ -2414,10 +2424,16 @@ html.vollansicht .weiter-unten { display: none; }
       el.spur.animate([{ transform: 'translateX(' + (richtung * 34) + '%)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 240, easing: 'cubic-bezier(.2,.7,.2,1)' });
     };
   }
+  function amRand(d) {   // gibt es in dieser Richtung weder ein weiteres Foto des Tages noch einen weiteren Tag?
+    var f = A.f + d;
+    return (f < 0 || f >= fotosVon(A.liste[A.i]).length) && (A.i + d < 0 || A.i + d >= A.liste.length);
+  }
   function blaettern(d) {
-    var n = A.i + d;
-    if (n < 0 || n >= A.liste.length) { zurueckfedern(); return; }
-    A.i = n; zeigeAnsichtsBild(d);
+    if (amRand(d)) { zurueckfedern(); return; }
+    var f = A.f + d;
+    if (f >= 0 && f < fotosVon(A.liste[A.i]).length) A.f = f;
+    else { A.i += d; A.f = d < 0 ? fotosVon(A.liste[A.i]).length - 1 : 0; }   // rückwärts: beim letzten Foto des Vortags ankommen
+    zeigeAnsichtsBild(d);
   }
   function zurueckfedern() {
     var von = el.spur.style.transform || 'translateX(0px)';
@@ -2443,7 +2459,7 @@ html.vollansicht .weiter-unten { display: none; }
     var z = A.zug;
     if (!z || e.pointerId !== z.id) return;
     var dx = e.clientX - z.x;
-    if ((dx > 0 && A.i <= 0) || (dx < 0 && A.i >= A.liste.length - 1)) dx *= .3;
+    if (dx && amRand(dx < 0 ? 1 : -1)) dx *= .3;
     z.dx = dx; el.spur.style.transform = 'translateX(' + dx.toFixed(1) + 'px)';
   });
   function ansichtZugEnde(e) {

@@ -329,6 +329,8 @@ function bilderFinden(bilderOrdner) {
       if (dateien.length > MAX_EINZEL) { warnung(`bilder/${t}/: ${dateien.length} Einzelfotos – nur die ersten ${MAX_EINZEL} werden benutzt.`); dateien.length = MAX_EINZEL; }
       if (!dateien.length) warnung(`bilder/${t}/ ist leer – die Stories zeigen das Tagesbild.`);
       eintrag.einzel = dateien;
+      // kein Tagesbild: das erste Einzelfoto ist es (Vorschau, Farbe, Maße) – fotos.js zeigt es dann nicht doppelt
+      if (!eintrag.collage && dateien.length) { eintrag.collage = dateien[0]; eintrag.ausEinzel = true; }
     }
     tage[t] = eintrag;
   }
@@ -530,6 +532,7 @@ async function bauen() {
       farbe: c ? c.farbe : (einzel[0] ? einzel[0].farbe : ''),
       titel: texte[t] || '',
       einzel: einzel.length,
+      ausEinzel: !!(quelleTag.ausEinzel && c),
       hash: c || einzel.length ? kurzHash(geheimnis, t) : ''
     };
     for (const d of [...(c ? c.dateien : []), ...einzel.flatMap((ez) => ez.dateien)]) { bytesGesamt += d.bytes; dateienGesamt++; }

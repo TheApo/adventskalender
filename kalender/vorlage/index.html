@@ -281,6 +281,7 @@
         titel: q.titel || '',
         v: q.hash || '',
         einzel: q.hash ? (q.einzel || 0) : 0,
+        ausEinzel: !!q.ausEinzel,
         format: q.format || ''
       };
     }
@@ -318,6 +319,8 @@
   // shared/-Skript einsetzen
   function umschreiben(html, daten) {
     html = html.split('../shared/').join('shared/').split('../fonts/').join('fonts/');
+    // Bausteine mit der Bau-Kennung laden: nach einem neuen Bau holt der Browser sie frisch statt aus seinem Speicher
+    html = html.replace(/(<script src="shared\/[\w.-]+\.js)"/g, '$1?b=' + K.bau + '"');
     var block = '<script>window.ADVENTSKALENDER = ' + jsonFuerScript(daten) + ';<\/script>\n';
     var pos = html.search(/<script\b[^>]*\bsrc\s*=\s*["']?shared\//i);
     if (pos < 0) pos = html.search(/<\/head\s*>/i);

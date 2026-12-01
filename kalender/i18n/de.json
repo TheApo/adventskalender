@@ -14,6 +14,7 @@
       "stories": "Advent-Stories",
       "tueren": "Türchenwand"
     },
+    "bildVon": "Bild {i} von {n}",
     "demo": {
       "testHinweis": "Stell ein beliebiges Datum ein – so siehst du, wie sich der Kalender bis Weihnachten füllt.",
       "testTitel": "Datum ausprobieren"
@@ -166,6 +167,9 @@
       "november": "Noch ist November",
       "weihnachten": "Frohe Weihnachten!"
     },
+    "kugel": {
+      "nochmal": "Kugel nochmal öffnen"
+    },
     "legende": {
       "foto": "mit Foto: schon offen",
       "frost": "bereift: kommt noch",
@@ -194,6 +198,9 @@
       "stern": "Der Stern leuchtet.",
       "vorne": "Vorne hängt Kugel {n}, {datum} – {zustand}."
     },
+    "stern": {
+      "nochmal": "Stern nochmal anknipsen"
+    },
     "steuer": "Baum bedienen",
     "ton": {
       "an": "Glöckchen-Ton ist an",
@@ -214,6 +221,7 @@
     "ansicht": {
       "alt": "Collage vom {n}. Dezember",
       "altTitel": "Collage vom {n}. Dezember: {titel}",
+      "nochmal": "Nochmal öffnen",
       "schliessen": "Schließen",
       "weiter": "Nächstes Foto",
       "wischen": "wischen zum Blättern",
@@ -403,6 +411,7 @@
     "ansicht": {
       "bild": "Bild von Kugel {n} – {datum}",
       "kugel": "Kugel {n}",
+      "nochmal": "Kugel nochmal öffnen",
       "schliessen": "Bildansicht schließen",
       "weiter": "Nächstes Bild",
       "zaehler": "{n} von {gesamt} geöffnet",
@@ -469,9 +478,11 @@
     "ansicht": {
       "alt": "Foto vom {n}. Dezember",
       "altTitel": "Foto vom {n}. Dezember: {titel}",
+      "bildNr": "Bild {n}",
       "keinWeiter": "Kein nächstes Foto",
       "keinZurueck": "Kein vorheriges Foto",
       "laden": "Foto wird geholt …",
+      "nochmal": "Kerze nochmal anzünden",
       "schliessen": "Bildansicht schließen",
       "weiter": "Nächstes Foto, Tag {n}",
       "zurueck": "Vorheriges Foto, Tag {n}"
@@ -713,9 +724,10 @@
     "aufgedeckt": "Los {n} ist aufgedeckt",
     "bild": {
       "laden": "Bild wird geladen …",
+      "nochmal": "Nochmal rubbeln",
       "schliessen": "Bildansicht schließen",
       "weiter": "Nächstes Bild",
-      "zaehler": "Bild {n} von {gesamt}",
+      "zaehler": "Los {n} von {gesamt}",
       "zurueck": "Vorheriges Bild"
     },
     "bildAnsehen": "Bild ansehen",
@@ -792,6 +804,9 @@
     "ansicht": {
       "alt": "Fotocollage von Tag {n}, {datum}",
       "altTitel": "Fotocollage von Tag {n}: {titel}",
+      "fotoWeiter": "Nächstes Foto",
+      "fotoZurueck": "Vorheriges Foto",
+      "nochmal": "Nochmal schütteln",
       "schliessen": "Bildansicht schließen",
       "weiter": "Nächster Tag",
       "zaehler": {
@@ -1551,11 +1566,12 @@
     "ansicht": {
       "alt": "Fotocollage vom {n}. Dezember",
       "altTitel": "Fotocollage vom {n}. Dezember: {titel}",
+      "nochmal": "Türchen nochmal öffnen",
       "schliessen": "Bildansicht schließen",
       "titel": "Bildansicht",
       "weiter": "Nächstes Bild",
       "wischen": "Wischen zum Blättern",
-      "zaehler": "Bild {n} von {gesamt}",
+      "zaehler": "Türchen {n} von {gesamt}",
       "zurueck": "Vorheriges Bild"
     },
     "fahne": {

@@ -51,7 +51,8 @@ npm install
 - ohne führende Null (`7.jpg`, nicht `07.jpg`) · JPG, PNG oder WebP · gut sind 1200–2400 px
 - optional `bilder/texte.txt` mit Bildunterschriften, eine Zeile je Tag: `12 = Plätzchen backen`
   (sie erscheinen in jeder Sprache so, wie sie dort stehen)
-- optional Ordner `bilder/12/` mit Einzelfotos – die zeigt die Ansicht „Advent-Stories“ nacheinander
+- optional Ordner `bilder/12/` mit weiteren Fotos des Tages – jede Ansicht blättert nach dem Tagesbild durch sie
+  (ohne `12.jpg` ist das erste Foto im Ordner das Tagesbild)
 
 Mehr dazu: [`bilder/LIES-MICH.md`](bilder/LIES-MICH.md).
 

@@ -719,7 +719,8 @@ button { font: inherit; color: inherit; }
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  flex-wrap: wrap;
+  gap: 6px 12px;
   width: 100%;
   max-width: 560px;
   margin: 0 auto;
@@ -733,6 +734,12 @@ button { font: inherit; color: inherit; }
   color: rgba(243, 230, 200, .8);
   text-align: center;
 }
+/* „Bild 2 von 4“ (nur bei mehreren Fotos des Tages) über dem Zähler – der Fuß wird dadurch nicht höher */
+.a-bildvon { display: block; line-height: 1.15; color: var(--creme); }
+/* eigene Zeile unter den Pfeilen: „Kugel nochmal öffnen“ */
+.a-mehr { flex: 0 0 100%; display: flex; justify-content: center; }
+.a-mehr .sprung { max-width: 100%; }
+.a-mehr .sprung[hidden] { display: none; }
 @media (orientation: landscape) and (max-height: 520px) {
   .ansicht {
     grid-template-columns: minmax(190px, 30%) minmax(0, 1fr);
@@ -819,6 +826,7 @@ button { font: inherit; color: inherit; }
     <button class="a-knopf" id="aWeiter" type="button" aria-label="Nächstes Bild" data-i18n-attr="aria-label:girlande.ansicht.weiter">
       <svg viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="M7.5 4l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
     </button>
+    <div class="a-mehr"><button class="sprung" id="aNochmal" type="button"><span class="mini" aria-hidden="true"></span><span data-i18n="girlande.ansicht.nochmal">Kugel nochmal öffnen</span></button></div>
   </div>
   <p class="sr" id="aAnsage" aria-live="polite"></p>
 </div>
@@ -845,7 +853,7 @@ button { font: inherit; color: inherit; }
   var zuHeute = el('zuHeute'), zuHeuteText = el('zuHeuteText'), blase = el('blase');
   var ansicht = el('ansicht'), aKopf = el('aKopf'), aFuss = el('aFuss'), buehne = el('buehne'), spur = el('spur');
   var aDatum = el('aDatum'), aTitel = el('aTitel'), aZaehler = el('aZaehler'), aAnsage = el('aAnsage');
-  var aZu = el('aZu'), aZurueck = el('aZurueck'), aWeiter = el('aWeiter'), aGlut = el('aGlut');
+  var aZu = el('aZu'), aZurueck = el('aZurueck'), aWeiter = el('aWeiter'), aNochmal = el('aNochmal'), aGlut = el('aGlut');
 
   function clamp(v, a, b) { return v < a ? a : (v > b ? b : v); }
   function rng(seed) {
@@ -1611,9 +1619,23 @@ button { font: inherit; color: inherit; }
   });
 
   /* ---------- Bildansicht ---------- */
-  var A = { offen: false, animiert: false, liste: [], idx: 0, rolle: [0, 1, 2], tafeln: [] };
+  var A = { offen: false, animiert: false, liste: [], idx: 0, f: 0, fotos: {}, rolle: [0, 1, 2], tafeln: [] };   // f = Foto-Index im Tag
+  // Alle Fotos eines Tages (Tagesbild zuerst), je Öffnen der Ansicht gemerkt: Blättern geht erst durch sie, dann zum nächsten Tag
+  function fotosVon(tag) { return A.fotos[tag] || (A.fotos[tag] = (F.alle ? F.alle(tag) : null) || [F.bild(tag)]); }
+  // Wohin blättert man von {i, f} aus (ohne Angabe: vom gezeigten Foto)? null = Rand (weder Foto noch Tag in dieser Richtung)
+  function nachbar(d, von) {
+    var i = von ? von.i : A.idx, f = (von ? von.f : A.f) + d;
+    if (f >= 0 && f < fotosVon(A.liste[i]).length) return { i: i, f: f };
+    i += d;
+    if (i < 0 || i >= A.liste.length) return null;
+    return { i: i, f: d < 0 ? fotosVon(A.liste[i]).length - 1 : 0 };   // rückwärts: beim letzten Foto des Vortags ankommen
+  }
+  function bildVon(tag, f) {   // „Bild 2 von 4“ – leer, wenn der Tag nur ein Foto hat
+    var n = fotosVon(tag).length;
+    return n > 1 ? tx('allgemein.bildVon', 'Bild {i} von {n}', { i: f + 1, n: n }) : '';
+  }
   Array.prototype.forEach.call(spur.children, function (t) {
-    A.tafeln.push({ el: t, img: t.querySelector('img'), tag: 0, w: 0, h: 0 });
+    A.tafeln.push({ el: t, img: t.querySelector('img'), tag: 0, f: 0, w: 0, h: 0 });
   });
   // Für jedes neue Bild ein frisches <img>: Ein wiederverwendetes würde beim Wechsel der Quelle bis zum
   // Laden noch das alte Foto (eines anderen Tages) zeigen – mit Netz-Bildern sichtbar.
@@ -1643,10 +1665,11 @@ button { font: inherit; color: inherit; }
   }
   // Große Bilder vorbereiten: im Prototyp wird die Collage gemalt, in der echten Version startet das Laden
   function vorbereiten(tag) { if (tag >= 1 && tag <= 24 && K.darfOeffnen(tag)) F.bild(tag); }
-  function tafelSetzen(pos, tag) {
+  function tafelSetzen(pos, tag, f) {
     var tf = tafel(pos);
-    if (tf.tag === tag) return;
-    tf.tag = tag || 0;
+    f = f || 0;
+    if (tf.tag === tag && tf.f === f) return;
+    tf.tag = tag || 0; tf.f = f;
     if (!tag) {
       tf.img.hidden = true; tf.img.removeAttribute('src'); tf.img.alt = '';
       tf.el.classList.remove('laedt');
@@ -1657,9 +1680,10 @@ button { font: inherit; color: inherit; }
     tf.w = m.w; tf.h = m.h;
     img.style.setProperty('--bildfarbe', F.farbe(tag));
     tf.el.classList.add('laedt');
-    img.alt = bildText(tag);
+    var bv = bildVon(tag, f);
+    img.alt = bildText(tag) + (bv ? ' – ' + bv : '');
     tafelMessen(tf);
-    img.src = F.bild(tag);
+    img.src = fotosVon(tag)[f] || F.bild(tag);
     if (img.complete && img.naturalWidth) tafelGeladen(tf, true);
   }
   function tafelGeladen(tf, sofort) {
@@ -1704,20 +1728,26 @@ button { font: inherit; color: inherit; }
   }
   function nachbarnLaden() {
     if (!A.offen) return;
-    tafelSetzen(-1, A.liste[A.idx - 1] || 0);
-    setTimeout(function () { if (A.offen) tafelSetzen(1, A.liste[A.idx + 1] || 0); }, 40);
+    tafelZiel(-1, nachbar(-1));
+    setTimeout(function () { if (A.offen) tafelZiel(1, nachbar(1)); }, 40);
   }
-  function ansichtKopf(ansagen, i) {
-    if (i === undefined) i = A.idx;
-    var tag = A.liste[i], ti = F.titel(tag);
+  function tafelZiel(pos, z) { tafelSetzen(pos, z ? A.liste[z.i] : 0, z ? z.f : 0); }
+  function ansichtKopf(ansagen, ziel) {
+    if (!ziel) ziel = { i: A.idx, f: A.f };
+    var i = ziel.i, tag = A.liste[i], ti = F.titel(tag), bv = bildVon(tag, ziel.f);
     // Ohne Bildunterschrift: Datum groß als Überschrift, darüber dezent die Kugel-Nummer (nie eine leere Zeile)
     aDatum.textContent = ti ? K.datumText(tag) : tx('girlande.ansicht.kugel', 'Kugel {n}', { n: tag });
     aTitel.textContent = ti || K.datumText(tag);
     aZaehler.textContent = tx('girlande.ansicht.zaehler', '{n} von {gesamt} geöffnet', { n: i + 1, gesamt: A.liste.length });
-    aZurueck.disabled = i <= 0;
-    aWeiter.disabled = i >= A.liste.length - 1;
+    if (bv) {
+      var z = document.createElement('span');
+      z.className = 'a-bildvon'; z.textContent = bv;
+      aZaehler.insertBefore(z, aZaehler.firstChild);
+    }
+    aZurueck.disabled = !nachbar(-1, ziel);
+    aWeiter.disabled = !nachbar(1, ziel);
     ansicht.style.setProperty('--tagfarbe', F.farbe(tag));
-    if (ansagen) aAnsage.textContent = K.datumText(tag) + (ti ? ': ' + ti : '');
+    if (ansagen) aAnsage.textContent = K.datumText(tag) + (ti ? ': ' + ti : '') + (bv ? ' – ' + bv : '');
   }
   function seiteInert(an) {
     document.body.classList.toggle('ansicht-offen', an);
@@ -1732,6 +1762,7 @@ button { font: inherit; color: inherit; }
     if (A.offen || A.animiert) return;
     A.liste = K.geoeffnet();
     A.idx = A.liste.indexOf(tag);
+    A.f = 0; A.fotos = {};
     if (A.idx < 0) return;
     A.offen = true; A.animiert = true;
     versteckeBlase();
@@ -1788,7 +1819,7 @@ button { font: inherit; color: inherit; }
     setTimeout(nachbarnLaden, 60);
   }
 
-  function schliesseAnsicht(sofort) {
+  function schliesseAnsicht(sofort, danach) {
     if (!A.offen) return;
     if (lauf) { var alt = lauf; lauf = null; alt.an.onfinish = null; alt.fertig(); }
     if (A.animiert && !sofort) return;
@@ -1805,6 +1836,7 @@ button { font: inherit; color: inherit; }
         anstossen(h, 0.85 * h.sinn);
       }
       pilleAktualisieren();
+      if (danach) danach();
     };
     if (sofort || ruhig || !h) {
       if (ruhig && !sofort) {
@@ -1843,15 +1875,15 @@ button { font: inherit; color: inherit; }
     if (!A.offen) return;
     if (lauf) { var alt = lauf; lauf = null; alt.an.onfinish = null; alt.fertig(); }
     if (A.animiert) return;
-    var ziel = A.idx + dir;
-    if (ziel < 0 || ziel >= A.liste.length) { zurueckSchnappen(vonDx || 0); return; }
-    if (!tafel(dir).tag || tafel(dir).tag !== A.liste[ziel]) tafelSetzen(dir, A.liste[ziel]);
+    var ziel = nachbar(dir);
+    if (!ziel) { zurueckSchnappen(vonDx || 0); return; }
+    tafelZiel(dir, ziel);
     A.animiert = true;
     ansichtKopf(false, ziel);
-    if (!ruhig) [aDatum, aTitel].forEach(function (x) { x.animate([{ opacity: 0.15 }, { opacity: 1 }], { duration: 220, easing: 'ease-out' }); });
+    if (!ruhig && ziel.i !== A.idx) [aDatum, aTitel].forEach(function (x) { x.animate([{ opacity: 0.15 }, { opacity: 1 }], { duration: 220, easing: 'ease-out' }); });
     var W = buehne.clientWidth + 28, nach = -dir * W;
     var fertig = function () {
-      A.idx = ziel;
+      A.idx = ziel.i; A.f = ziel.f;
       A.rolle = dir > 0 ? [A.rolle[1], A.rolle[2], A.rolle[0]] : [A.rolle[2], A.rolle[0], A.rolle[1]];
       tafelnPositionieren();
       spur.style.transform = '';
@@ -1893,7 +1925,7 @@ button { font: inherit; color: inherit; }
     var dx = e.clientX - zug.x, dt = e.timeStamp - zug.lt;
     if (dt > 0) zug.v = zug.v * 0.3 + ((e.clientX - zug.lx) / dt) * 0.7;
     zug.lx = e.clientX; zug.lt = e.timeStamp;
-    if ((dx > 0 && A.idx === 0) || (dx < 0 && A.idx === A.liste.length - 1)) dx *= 0.3;
+    if (dx && !nachbar(dx < 0 ? 1 : -1)) dx *= 0.3;
     zug.dx = dx;
     spur.style.transform = 'translateX(' + dx.toFixed(1) + 'px)';
   });
@@ -1902,8 +1934,8 @@ button { font: inherit; color: inherit; }
     if (!zug || e.pointerId !== zug.id) return;
     var z = zug; zug = null;
     var W = buehne.clientWidth;
-    if (e.type !== 'pointercancel' && (z.dx < -W * 0.16 || (z.v < -0.4 && z.dx < -24)) && A.idx < A.liste.length - 1) wechsel(1, z.dx);
-    else if (e.type !== 'pointercancel' && (z.dx > W * 0.16 || (z.v > 0.4 && z.dx > 24)) && A.idx > 0) wechsel(-1, z.dx);
+    if (e.type !== 'pointercancel' && (z.dx < -W * 0.16 || (z.v < -0.4 && z.dx < -24)) && nachbar(1)) wechsel(1, z.dx);
+    else if (e.type !== 'pointercancel' && (z.dx > W * 0.16 || (z.v > 0.4 && z.dx > 24)) && nachbar(-1)) wechsel(-1, z.dx);
     else zurueckSchnappen(z.dx);
   }
   buehne.addEventListener('pointerup', zugEnde);
@@ -1914,6 +1946,18 @@ button { font: inherit; color: inherit; }
   aZu.addEventListener('click', function () { schliesseAnsicht(false); });
   aZurueck.addEventListener('click', function () { wechsel(-1, 0); });
   aWeiter.addEventListener('click', function () { wechsel(1, 0); });
+  // „Kugel nochmal öffnen“: Ansicht schließen, dann gilt der Tag für diese Sitzung wieder als zu (gespeichert bleibt
+  // er offen) – die Kugel hängt wieder rot/golden da und wird wie beim ersten Mal angetippt.
+  aNochmal.hidden = !K.nochmal;
+  aNochmal.addEventListener('click', function () {
+    var tag = A.liste[A.idx], h = H[tag - 1];
+    schliesseAnsicht(false, function () {
+      K.nochmal(tag);
+      var r = h.koerper.getBoundingClientRect();
+      if (r.top < 0 || r.bottom > window.innerHeight) scrolleZu(h, false);
+      rufen(h);
+    });
+  });
 
   document.addEventListener('keydown', function (e) {
     if (!A.offen) {
@@ -1924,7 +1968,7 @@ button { font: inherit; color: inherit; }
     else if (e.key === 'ArrowRight') { e.preventDefault(); wechsel(1, 0); }
     else if (e.key === 'ArrowLeft') { e.preventDefault(); wechsel(-1, 0); }
     else if (e.key === 'Tab') {
-      var f = [aZu, aZurueck, aWeiter].filter(function (b) { return !b.disabled; });
+      var f = [aZu, aZurueck, aWeiter, aNochmal].filter(function (b) { return !b.disabled && !b.hidden; });
       var i = f.indexOf(document.activeElement);
       e.preventDefault();
       var n = e.shiftKey ? (i <= 0 ? f.length - 1 : i - 1) : (i < 0 || i >= f.length - 1 ? 0 : i + 1);
@@ -1938,7 +1982,8 @@ button { font: inherit; color: inherit; }
       var tag = A.liste[A.idx];
       if (!K.istGeoeffnet(tag)) schliesseAnsicht(true);
       else {
-        A.liste = K.geoeffnet(); A.idx = A.liste.indexOf(tag);
+        A.liste = K.geoeffnet(); A.idx = A.liste.indexOf(tag); A.fotos = {};
+        A.f = Math.min(A.f, fotosVon(tag).length - 1);
         tafelSetzen(-1, 0); tafelSetzen(1, 0);
         ansichtKopf(false); nachbarnLaden();
       }

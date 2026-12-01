@@ -239,6 +239,9 @@ body.fest .girlande{display:block}
 .knopf-rund svg{width:24px;height:24px}
 .knopf-rund:disabled{opacity:.3;cursor:default}
 .knopf-rund:not(:disabled):active{background:rgba(231,238,246,.16)}
+/* „Nochmal schütteln“: eigene Zeile unter dem Text; im flachen Querformat neben dem Text, damit das Foto Höhe behält */
+.ansicht-nochmal{grid-column:1/-1;justify-self:center;min-height:44px;padding:.4rem 1.1rem;font-size:.98rem}
+@media (orientation:landscape) and (max-height:480px){.ansicht-fuss{grid-template-columns:52px minmax(0,1fr) auto 52px}.ansicht-nochmal{grid-column:3;grid-row:1}#weiter{grid-column:4;grid-row:1}}
 
 /* ---------- Tablet & Desktop ---------- */
 @media (min-width:600px){
@@ -367,9 +370,10 @@ html.gesperrt #kalender-reset{display:none}
       <div class="ansicht-laden" id="ansichtLaden" aria-hidden="true"><span class="dreher"></span><span data-i18n="schneekugel.laedt">Foto lädt …</span></div>
     </div>
     <div class="ansicht-fuss">
-      <button type="button" class="knopf-rund" id="zurueck" aria-label="Vorheriger Tag" data-i18n-attr="aria-label:schneekugel.ansicht.zurueck"><svg aria-hidden="true"><use href="#i-links"/></svg></button>
+      <button type="button" class="knopf-rund" id="zurueck" aria-label="Vorheriger Tag"><svg aria-hidden="true"><use href="#i-links"/></svg></button>
       <div class="ansicht-text"><h2 id="ansichtTitel"></h2><p id="ansichtDatum"></p></div>
-      <button type="button" class="knopf-rund" id="weiter" aria-label="Nächster Tag" data-i18n-attr="aria-label:schneekugel.ansicht.weiter"><svg aria-hidden="true"><use href="#i-rechts"/></svg></button>
+      <button type="button" class="knopf-rund" id="weiter" aria-label="Nächster Tag"><svg aria-hidden="true"><use href="#i-rechts"/></svg></button>
+      <button type="button" class="knopf knopf-glas ansicht-nochmal" id="nochmal"><svg aria-hidden="true"><use href="#i-schuetteln"/></svg><span data-i18n="schneekugel.ansicht.nochmal">Nochmal schütteln</span></button>
     </div>
   </div>
 </dialog>
@@ -397,7 +401,7 @@ html.gesperrt #kalender-reset{display:none}
     bretter: $('bretter'), blase: $('blase'), ansage: $('ansage'), handy: $('handyHinweis'), handyAn: $('handyAn'), handyWeg: $('handyWeg'),
     dlg: $('ansicht'), aZaehler: $('ansichtZaehler'), schliessen: $('schliessen'), aBuehne: $('ansichtBuehne'),
     spur: $('spur'), bild: $('ansichtBild'), aTitel: $('ansichtTitel'), aDatum: $('ansichtDatum'),
-    zurueck: $('zurueck'), weiter: $('weiter'), laden: $('laden'), aLaden: $('ansichtLaden'), h1: $('titel')
+    zurueck: $('zurueck'), weiter: $('weiter'), nochmal: $('nochmal'), laden: $('laden'), aLaden: $('ansichtLaden'), h1: $('titel')
   };
 
   function leinwand(w, h) { var c = document.createElement('canvas'); c.width = Math.max(1, w); c.height = Math.max(1, h); return c; }
@@ -2045,10 +2049,12 @@ html.gesperrt #kalender-reset{display:none}
   /* ================================================================
      Bildansicht
      ================================================================ */
-  var A = { liste: [], i: 0, opener: null, zug: null };
+  var A = { liste: [], i: 0, f: 0, opener: null, zug: null };   // f = Foto-Index im Tag (0 = Tagesbild)
+  // Alle Fotos des Tages zum Durchblättern (meist nur das Tagesbild); robust, falls der Baustein F.alle nicht kennt
+  function fotosVon(t) { try { return (F.alle ? F.alle(t) : null) || [F.bild(t)]; } catch (e) { return [F.bild(t)]; } }
 
   function oeffneAnsicht(t, opener) {
-    A.liste = K.geoeffnet(); A.i = A.liste.indexOf(t);
+    A.liste = K.geoeffnet(); A.i = A.liste.indexOf(t); A.f = 0;
     if (A.i < 0) return;
     A.opener = opener || document.activeElement;
     zeigeAnsichtsBild(0);
@@ -2071,8 +2077,7 @@ html.gesperrt #kalender-reset{display:none}
 
   // Großes Foto setzen: bis es geladen ist, ist das alte Bild unsichtbar und ein Ladehinweis erscheint
   var ansichtUrl = '', ansichtTag = 0, ansichtFehler = 0;
-  function ansichtBildSetzen(t) {
-    var u = F.bild(t);
+  function ansichtBildSetzen(t, u) {
     ansichtTag = t; ansichtUrl = u; ansichtFehler = 0;
     if (el.bild.getAttribute('src') !== u) {
       el.bild.removeAttribute('data-platzhalter');
@@ -2098,19 +2103,30 @@ html.gesperrt #kalender-reset{display:none}
   function zeigeAnsichtsBild(richtung) {
     var t = A.liste[A.i];
     function setze() {
-      ansichtBildSetzen(t);
+      var fotos = fotosVon(t), f = A.f = Math.max(0, Math.min(fotos.length - 1, A.f || 0));
+      ansichtBildSetzen(t, fotos[f]);
       var bu = titelVon(t);
       el.bild.alt = bu ? tx('schneekugel.ansicht.altTitel', 'Fotocollage von Tag {n}: {titel}', { n: t, titel: bu }) : tx('schneekugel.ansicht.alt', 'Fotocollage von Tag {n}, {datum}', { n: t, datum: K.datumText(t) });
       // ohne Bildunterschrift: „Tag 12“ als Überschrift, darunter nur das Datum
       el.aTitel.innerHTML = mitZiffern(bu || tx('schneekugel.tag', 'Tag {n}', { n: t }));
       el.aDatum.textContent = bu ? tx('schneekugel.tag', 'Tag {n}', { n: t }) + ' – ' + K.datumText(t) : K.datumText(t);
       el.aZaehler.textContent = tx('schneekugel.ansicht.zaehler', { one: '1 Foto geöffnet', other: '{n} Fotos geöffnet' }, { n: A.liste.length });
-      el.zurueck.disabled = A.i <= 0; el.weiter.disabled = A.i >= A.liste.length - 1;
+      if (fotos.length > 1) {
+        var bv = document.createElement('span'); bv.style.display = 'block';
+        bv.textContent = tx('allgemein.bildVon', 'Bild {i} von {n}', { i: f + 1, n: fotos.length });
+        el.aDatum.appendChild(bv);
+        el.bild.alt += ' – ' + bv.textContent;
+      }
+      el.zurueck.disabled = amRand(-1); el.weiter.disabled = amRand(1);
+      // Die Pfeile blättern erst durch die Fotos des Tages, dann zum Nachbartag – so heißen sie auch
+      el.zurueck.setAttribute('aria-label', f > 0 ? tx('schneekugel.ansicht.fotoZurueck', 'Vorheriges Foto') : tx('schneekugel.ansicht.zurueck', 'Vorheriger Tag'));
+      el.weiter.setAttribute('aria-label', f + 1 < fotos.length ? tx('schneekugel.ansicht.fotoWeiter', 'Nächstes Foto') : tx('schneekugel.ansicht.weiter', 'Nächster Tag'));
       clearTimeout(vorladeTimer);
       vorladeTimer = setTimeout(function () {
         if (!el.dlg.open) return;
-        if (A.i + 1 < A.liste.length) F.bild(A.liste[A.i + 1]);
-        setTimeout(function () { if (el.dlg.open && A.i - 1 >= 0) F.bild(A.liste[A.i - 1]); }, 180);
+        // dorthin, wohin man wirklich blättert: nächstes/voriges Foto des Tages, sonst der Nachbartag (rückwärts dessen letztes Foto)
+        if (f + 1 < fotos.length) vorab(fotos[f + 1]); else if (A.i + 1 < A.liste.length) F.bild(A.liste[A.i + 1]);
+        setTimeout(function () { if (el.dlg.open && A.liste[A.i] === t && A.f === f) { if (f > 0) vorab(fotos[f - 1]); else if (A.i - 1 >= 0) vorab(fotosVon(A.liste[A.i - 1]).pop()); } }, 180);
       }, 260);
     }
     if (!richtung || REDUZIERT || !el.spur.animate) { setze(); el.spur.style.transform = ''; return; }
@@ -2123,10 +2139,17 @@ html.gesperrt #kalender-reset{display:none}
     };
   }
 
+  function vorab(u) { if (u && !istDaten(u)) { var im = new Image(); im.decoding = 'async'; im.src = u; } }
+  function amRand(d) {   // gibt es in dieser Richtung weder ein weiteres Foto des Tages noch einen weiteren Tag?
+    var f = A.f + d;
+    return (f < 0 || f >= fotosVon(A.liste[A.i]).length) && (A.i + d < 0 || A.i + d >= A.liste.length);
+  }
   function blaettern(d) {
-    var n = A.i + d;
-    if (n < 0 || n >= A.liste.length) { zurueckfedern(); return; }
-    A.i = n; zeigeAnsichtsBild(d);
+    if (amRand(d)) { zurueckfedern(); return; }
+    var f = A.f + d;
+    if (f >= 0 && f < fotosVon(A.liste[A.i]).length) A.f = f;
+    else { A.i += d; A.f = d < 0 ? fotosVon(A.liste[A.i]).length - 1 : 0; }   // rückwärts: beim letzten Foto des Vortags ankommen
+    zeigeAnsichtsBild(d);
   }
   function zurueckfedern() {
     var von = el.spur.style.transform || 'translateX(0px)';
@@ -2135,6 +2158,20 @@ html.gesperrt #kalender-reset{display:none}
   }
   el.zurueck.addEventListener('click', function () { blaettern(-1); });
   el.weiter.addEventListener('click', function () { blaettern(1); });
+  // „Nochmal schütteln“: Der Tag gilt bis zum erneuten Freischütteln wieder als zu (gespeichert bleibt er offen).
+  // K.nochmal zeichnet über onChange alles neu (heutige Kugel auf dem Sockel) – danach kommt die gewählte Kugel dorthin.
+  el.nochmal.hidden = !K.nochmal;
+  el.nochmal.addEventListener('click', function () {
+    var t = A.liste[A.i];
+    if (!t || !K.nochmal) return;
+    A.opener = el.schuetteln;
+    schliesseAnsicht();
+    document.documentElement.classList.remove('gesperrt');   // sonst scrollt zurBuehne() noch nicht
+    K.nochmal(t);
+    if (t !== kugelTag) zeigeTag(t, true);
+    zurBuehne();
+    sage(el.titel.textContent);
+  });
   el.dlg.addEventListener('keydown', function (e) {
     if (e.key === 'ArrowLeft') { e.preventDefault(); blaettern(-1); }
     else if (e.key === 'ArrowRight') { e.preventDefault(); blaettern(1); }
@@ -2150,7 +2187,7 @@ html.gesperrt #kalender-reset{display:none}
     var z = A.zug;
     if (!z || e.pointerId !== z.id) return;
     var dx = e.clientX - z.x;
-    if ((dx > 0 && A.i <= 0) || (dx < 0 && A.i >= A.liste.length - 1)) dx *= 0.3;
+    if (dx && amRand(dx < 0 ? 1 : -1)) dx *= 0.3;
     z.dx = dx;
     el.spur.style.transform = 'translateX(' + dx.toFixed(1) + 'px)';
   });

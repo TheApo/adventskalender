@@ -406,6 +406,10 @@ img { -webkit-user-drag: none; user-select: none; -webkit-user-select: none; }
 .gewinn__nr { margin: 0; font-weight: 700; font-size: 18px; letter-spacing: .02em; color: var(--losrot); line-height: 1.1; }
 .gewinn__titel { margin: 3px 0 1px; font-size: 23px; font-weight: 700; line-height: 1.1; }
 .gewinn__datum { margin: 0; font-size: 16px; font-weight: 600; opacity: .75; }
+.gewinn__fotos { margin: 4px 0 0; font-size: 17px; font-weight: 700; }
+.knopf--klein { min-height: 44px; margin-top: 10px; padding: 0 16px; font-size: 17px; }
+.knopf--klein[hidden] { display: none; }
+.gewinn__schein .knopf--klein:focus-visible { outline-color: var(--filz); outline-offset: 5px; }
 
 /* ---------- Menü-Knopf aus kalender.js (#kalender-reset, runder 40-px-Knopf: Ansicht wechseln, Testmodus) ---------- */
 /* Er sitzt in allen Ansichten fest unten links (Lage setzt kalender.js, hier nichts verschieben).
@@ -519,6 +523,8 @@ html.ruhig #kalender-reset { display: none !important; }
       <p class="gewinn__nr" id="gewinn-nr"></p>
       <h2 class="gewinn__titel" id="gewinn-titel"></h2>
       <p class="gewinn__datum" id="gewinn-datum"></p>
+      <p class="gewinn__fotos" id="gewinn-fotos" hidden></p>
+      <button type="button" class="knopf knopf--klein" id="gewinn-nochmal" data-i18n="rubbellos.bild.nochmal">Nochmal rubbeln</button>
     </div>
     <button type="button" class="rund-knopf rund-knopf--rot" id="gewinn-vor" aria-label="Nächstes Bild" data-i18n-attr="aria-label:rubbellos.bild.weiter">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
@@ -1479,6 +1485,7 @@ html.ruhig #kalender-reset { display: none !important; }
     funken(rect, grob ? 16 : 28, FK.art);
     var t0 = performance.now(), dauer = 720;
     function schritt(now) {
+      if (!FK.fertig || FK.tag !== t) return; // inzwischen liegt eine frische Folie darauf (neues Los / nochmal rubbeln)
       var k = Math.min(1, (now - t0) / dauer), g = fctx;
       g.setTransform(1, 0, 0, 1, 0, 0);
       g.globalCompositeOperation = 'source-over';
@@ -1501,7 +1508,7 @@ html.ruhig #kalender-reset { display: none !important; }
       }
     }
     requestAnimationFrame(schritt);
-    setTimeout(function () { if (FK.offen && FK.tag === t) stempelLanden(); }, 480);
+    setTimeout(function () { if (FK.offen && FK.fertig && FK.tag === t) stempelLanden(); }, 480);
     // Der Stempel soll in Ruhe lesbar sein, bevor das Bild von selbst kommt (Knopf „Bild ansehen“ geht sofort)
     FK.timer = setTimeout(gleichBild, 3400);
   }
@@ -1531,7 +1538,14 @@ html.ruhig #kalender-reset { display: none !important; }
   /* ================= Bildansicht ================= */
   var gewinn = $('#gewinn'), buehne = $('#gewinn-buehne'), bild = $('#gewinn-bild'), rahmen = $('#gewinn-rahmen');
   var knopfZurueck = $('#gewinn-zurueck'), knopfVor = $('#gewinn-vor');
-  var BV = { offen: false, liste: [], i: 0, ziel: null, sw: null, wechselt: false, schliess: 0, form: 1 };
+  var BV = { offen: false, liste: [], i: 0, f: 0, ziel: null, sw: null, wechselt: false, schliess: 0, form: 1 };
+  // Alle Fotos eines Tages: Tagesbild zuerst, dann die Einzelfotos. BV.f = welches davon gerade zu sehen ist.
+  function fotosVon(t) { try { return (F.alle ? F.alle(t) : null) || [F.bild(t)]; } catch (e) { return [F.bild(t)]; } }
+  // Gibt es in dieser Richtung weder ein weiteres Foto des Tages noch einen weiteren Tag?
+  function amRand(d) {
+    var f = BV.f + d;
+    return (f < 0 || f >= fotosVon(BV.liste[BV.i]).length) && (BV.i + d < 0 || BV.i + d >= BV.liste.length);
+  }
   // Seitenverhältnis (Breite/Höhe): echte Maße, falls fotos.js sie kennt (Produktion), sonst aus dem Format
   function seitenVerhaeltnis(t) {
     var m = typeof F.masse === 'function' ? F.masse(t) : null;
@@ -1550,7 +1564,7 @@ html.ruhig #kalender-reset { display: none !important; }
     BV.liste = K.geoeffnet();
     BV.i = BV.liste.indexOf(t);
     if (BV.i < 0) { BV.liste.push(t); BV.liste.sort(function (a, b) { return a - b; }); BV.i = BV.liste.indexOf(t); }
-    BV.ziel = ziel; BV.offen = true; BV.wechselt = false;
+    BV.f = 0; BV.ziel = ziel; BV.offen = true; BV.wechselt = false;
     clearTimeout(BV.schliess);
     gewinn.classList.remove('geht', 'kommt');
     gewinn.hidden = false;
@@ -1567,22 +1581,27 @@ html.ruhig #kalender-reset { display: none !important; }
     $('#gewinn-titel').textContent = ti || K.datumText(t);
     $('#gewinn-datum').textContent = an;
     $('#gewinn-datum').hidden = !an;
-    $('#gewinn-zaehler').textContent = tx('rubbellos.bild.zaehler', 'Bild {n} von {gesamt}', { n: BV.i + 1, gesamt: BV.liste.length });
-    knopfZurueck.disabled = BV.i <= 0;
-    knopfVor.disabled = BV.i >= BV.liste.length - 1;
+    $('#gewinn-zaehler').textContent = tx('rubbellos.bild.zaehler', 'Los {n} von {gesamt}', { n: BV.i + 1, gesamt: BV.liste.length });
+    var n = fotosVon(t).length;
+    $('#gewinn-fotos').textContent = n > 1 ? tx('allgemein.bildVon', 'Bild {i} von {n}', { i: BV.f + 1, n: n }) : '';
+    $('#gewinn-fotos').hidden = n < 2;
+    knopfZurueck.disabled = amRand(-1);
+    knopfVor.disabled = amRand(1);
     var a = document.activeElement;
     if (a && a.disabled) (knopfZurueck.disabled ? (knopfVor.disabled ? $('#gewinn-zu') : knopfVor) : knopfZurueck).focus();
   }
   // Bild in den Rahmen laden: Rahmen sofort in der richtigen Form mit Tagesfarbe und Ladeanzeige,
   // das Bild blendet ein, sobald es da ist. fertig() kommt nach dem Laden (oder dem Ersatz-Platzhalter).
   function setzeBild(t, fertig) {
-    var url = F.bild(t), da = schonGeladen(bild, url);
-    BV.form = da ? bild.naturalWidth / bild.naturalHeight : seitenVerhaeltnis(t);
+    var fotos = fotosVon(t), f = BV.f = Math.max(0, Math.min(fotos.length - 1, BV.f || 0));
+    var url = fotos[f], da = schonGeladen(bild, url);
+    // Einzelfotos haben beliebige Formate: bis sie geladen sind, bleibt die bisherige Rahmenform stehen
+    BV.form = da ? bild.naturalWidth / bild.naturalHeight : (f ? BV.form : seitenVerhaeltnis(t));
+    setzeTexte(t); // vor dem Anpassen: die Zeile „Bild 2 von 4“ ändert die Höhe der Bühne
     rahmenAnpassen();
     rahmen.style.backgroundColor = da ? '' : F.farbe(t);
     rahmen.classList.toggle('laedt', !da);
     bild.alt = altText(t);
-    setzeTexte(t);
     ladeBild(bild, url, t, 0, function () {
       if (bild.naturalWidth && bild.naturalHeight) { BV.form = bild.naturalWidth / bild.naturalHeight; rahmenAnpassen(); }
       rahmen.classList.remove('laedt');
@@ -1592,17 +1611,23 @@ html.ruhig #kalender-reset { display: none !important; }
     vorladen();
   }
   function vorladen() {
-    var nb = [BV.liste[BV.i + 1], BV.liste[BV.i - 1]];
-    var los = function () { nb.forEach(function (t) { if (t && BV.offen) F.bild(t); }); };
+    // Dorthin, wohin die Pfeile führen: nächstes/voriges Foto des Tages, sonst Nachbartag (rückwärts dessen letztes)
+    var fotos = fotosVon(BV.liste[BV.i]), vor = BV.liste[BV.i + 1], rueck = BV.liste[BV.i - 1];
+    var nb = [BV.f + 1 < fotos.length ? fotos[BV.f + 1] : vor ? F.bild(vor) : '', BV.f > 0 ? fotos[BV.f - 1] : rueck ? fotosVon(rueck).pop() : ''];
+    var los = function () { nb.forEach(function (u) { if (u && BV.offen) new Image().src = u; }); };
     if (window.requestIdleCallback) requestIdleCallback(los, { timeout: 1200 }); else setTimeout(los, 500);
   }
-  function ansage(t) { var ti = bildTitel(t); return (ti ? ti + ', ' : '') + K.datumText(t); }
+  function ansage(t) {
+    var ti = bildTitel(t), n = fotosVon(t).length;
+    return (ti ? ti + ', ' : '') + K.datumText(t) + (n > 1 ? ', ' + tx('allgemein.bildVon', 'Bild {i} von {n}', { i: BV.f + 1, n: n }) : '');
+  }
   function weiter(d) {
-    var ni = BV.i + d;
     if (BV.wechselt) return;
-    if (ni < 0 || ni >= BV.liste.length) { zurueckSchnappen(-d * 24); return; }
-    BV.i = ni;
-    var t = BV.liste[ni];
+    if (amRand(d)) { zurueckSchnappen(-d * 24); return; }
+    var f = BV.f + d;
+    if (f >= 0 && f < fotosVon(BV.liste[BV.i]).length) BV.f = f;
+    else { BV.i += d; BV.f = d < 0 ? fotosVon(BV.liste[BV.i]).length - 1 : 0; } // rückwärts: beim letzten Foto des Vortags ankommen
+    var t = BV.liste[BV.i];
     if (ruhe) { setzeBild(t); vorlesen(ansage(t)); return; }
     BV.wechselt = true;
     rahmen.style.transition = 'transform .2s ease-in, opacity .2s ease-in';
@@ -1650,6 +1675,19 @@ html.ruhig #kalender-reset { display: none !important; }
   knopfZurueck.addEventListener('click', function () { weiter(-1); });
   knopfVor.addEventListener('click', function () { weiter(1); });
   $('#gewinn-zu').addEventListener('click', schliesseBild);
+  // „Nochmal rubbeln“: Das Los gilt für diese Sitzung wieder als ungerubbelt (K.nochmal, gespeichert bleibt es offen),
+  // der Lostopf zeichnet sich über K.onChange neu, und das Los kommt mit frischer Folie wie beim ersten Mal nach vorn.
+  var nochmalKnopf = $('#gewinn-nochmal');
+  nochmalKnopf.hidden = !K.nochmal;
+  nochmalKnopf.addEventListener('click', function () {
+    var t = BV.liste[BV.i];
+    if (!BV.offen || !K.nochmal) return;
+    BV.ziel = { bereich: 'raster', tag: t }; // Fokus und Blick zum Los dieses Tages im Lostopf
+    schliesseBild();
+    K.nochmal(t);
+    var los = raster.querySelector('.los[data-tag="' + t + '"]');
+    if (los) tippe(t, los, 'raster');
+  });
   // Wischen
   buehne.addEventListener('pointerdown', function (e) {
     if (BV.wechselt || (e.pointerType === 'mouse' && e.button !== 0)) return;
@@ -1663,7 +1701,7 @@ html.ruhig #kalender-reset { display: none !important; }
     if (!s.aktiv && Math.abs(dx) > 8 && Math.abs(dx) > Math.abs(dy)) s.aktiv = true;
     if (!s.aktiv) return;
     s.dx = dx;
-    var rand = (dx > 0 && BV.i <= 0) || (dx < 0 && BV.i >= BV.liste.length - 1);
+    var rand = amRand(dx > 0 ? -1 : 1);
     var x = rand ? dx * 0.3 : dx;
     rahmen.style.transition = 'none';
     rahmen.style.transform = 'translateX(' + x + 'px) rotate(' + (x * 0.025) + 'deg)';
@@ -1674,8 +1712,8 @@ html.ruhig #kalender-reset { display: none !important; }
     BV.sw = null;
     if (!s.aktiv) return;
     var v = s.dx / Math.max(1, e.timeStamp - s.t0);
-    if ((s.dx < -60 || v < -0.55) && BV.i < BV.liste.length - 1) weiter(1);
-    else if ((s.dx > 60 || v > 0.55) && BV.i > 0) weiter(-1);
+    if ((s.dx < -60 || v < -0.55) && !amRand(1)) weiter(1);
+    else if ((s.dx > 60 || v > 0.55) && !amRand(-1)) weiter(-1);
     else zurueckSchnappen(0);
   }
   buehne.addEventListener('pointerup', wischEnde);

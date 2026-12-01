@@ -189,6 +189,7 @@
     try { window.localStorage.setItem(SCHLUESSEL, JSON.stringify(speicher)); } catch (e) { /* egal */ }
   }
   var speicher = laden();
+  var nochmalZu = {};   // „Nochmal öffnen“: nur für diese Sitzung wieder zu (siehe K.nochmal)
 
   // Ab jetzt nur noch den Test-Speicher benutzen (Datum per #tag-N oder postMessage verstellt).
   function testSpeicherNutzen() {
@@ -242,10 +243,19 @@
     heute: function () { return heuteWert; },
     echtHeute: function () { return ECHT_HEUTE; },
     darfOeffnen: function (tag) { return heuteWert >= 25 || tag <= heuteWert; },
-    istGeoeffnet: function (tag) { return !!speicher[tag] && K.darfOeffnen(tag); },
+    istGeoeffnet: function (tag) { return !!speicher[tag] && !nochmalZu[tag] && K.darfOeffnen(tag); },
+    /** „Nochmal öffnen“: Der Tag gilt wieder als ungeöffnet, bis er erneut geöffnet oder die Seite neu geladen wird –
+     *  gespeichert bleibt er offen. Die Ansicht zeichnet sich über onChange neu. */
+    nochmal: function (tag) {
+      tag = ganzzahl(tag);
+      if (!K.istGeoeffnet(tag)) return;
+      nochmalZu[tag] = 1;
+      melden();
+    },
     oeffne: function (tag) {
       if (!K.darfOeffnen(tag)) return false;
       tag = ganzzahl(tag);
+      delete nochmalZu[tag];
       if (tag >= 1 && tag <= 24 && !speicher[tag]) { speicher[tag] = 1; sichern(); }
       return true;
     },

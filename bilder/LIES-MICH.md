@@ -9,7 +9,7 @@ Hier hinein kommen die Bilder für deinen Kalender. Dieser Ordner wird **nicht**
 bilder/
 ├── 1.jpg … 24.jpg     ein Bild je Tag (gern eine Collage)
 ├── texte.txt          optional: Bildunterschriften
-└── 12/                optional: Einzelfotos für Tag 12 (Ansicht „Advent-Stories“)
+└── 12/                optional: weitere Fotos für Tag 12 (zum Durchblättern)
     ├── 1.jpg
     └── 2.jpg
 ```
@@ -33,9 +33,10 @@ Eine Zeile je Tag, als UTF-8 gespeichert (Windows-Editor: „Speichern unter“ 
 
 ## Einzelfotos
 
-Für die Ansicht „Advent-Stories“ kannst du je Tag mehrere Fotos zeigen: Ordner `bilder/<tag>/` anlegen und die
-Fotos hineinlegen. Die Reihenfolge folgt den Dateinamen (`1.jpg`, `2.jpg`, … oder `a.jpg`, `b.jpg`). Ohne Ordner
-zeigt die Story das Tagesbild.
+Du kannst je Tag mehrere Fotos zeigen: Ordner `bilder/<tag>/` anlegen und die Fotos hineinlegen. Die Reihenfolge
+folgt den Dateinamen (`1.jpg`, `2.jpg`, … oder `a.jpg`, `b.jpg`). Jede Ansicht enthüllt das Tagesbild und blättert
+danach durch diese Fotos („Bild 2 von 4“); die „Advent-Stories“ zeigen sie nacheinander. Gibt es kein Tagesbild
+(`<tag>.jpg`), ist das erste Foto im Ordner das Tagesbild.
 
 ## Wenn etwas nicht klappt
 

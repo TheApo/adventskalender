@@ -42,7 +42,8 @@ The commands and folder names are German – just type them as shown.
    folder and run `npm install` once.
 3. **Put your pictures in `bilder/`** – one per day: `1.jpg`, `2.jpg` … `24.jpg` (no leading zero; JPG, PNG or WebP).
    Optional: `bilder/texte.txt` with captions (`12 = Baking cookies`, shown as written in every language),
-   folder `bilder/12/` with single photos for the “Advent Stories” view.
+   folder `bilder/12/` with more photos for that day – every view pages through them after the day's picture
+   (without `12.jpg`, the first photo in the folder is the day's picture).
 4. **Edit `einstellungen.json`:**
 
    ```json

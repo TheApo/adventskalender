@@ -3289,9 +3289,12 @@ html.tastatur #szene:focus-visible{outline:3px solid var(--karotte);outline-offs
   /* ================================================================
      Bildansicht
      ================================================================ */
-  var A = { liste: [], i: 0, opener: null, zug: null, token: 0, aspekt: 1, weiter: null };
+  var A = { liste: [], i: 0, f: 0, opener: null, zug: null, token: 0, aspekt: 1, weiter: null };   // f = Foto im Tag (0 = Tagesbild)
+  // Alle Fotos des Tages zum Durchblättern (Tagesbild zuerst); ohne F.alle (Prototyp) nur das Tagesbild
+  function fotosVon(t) { try { return (F.alle ? F.alle(t) : null) || [F.bild(t)]; } catch (e) { return ['']; } }
+  function ladeUrl(u) { return ladeBild(function () { return u; }); }
   function oeffneAnsicht(t, opener) {
-    A.liste = K.geoeffnet(); A.i = A.liste.indexOf(t);
+    A.liste = K.geoeffnet(); A.i = A.liste.indexOf(t); A.f = 0;
     if (A.i < 0) return;
     A.opener = opener || document.activeElement;
     klickRuhe();
@@ -3335,14 +3338,14 @@ html.tastatur #szene:focus-visible{outline:3px solid var(--karotte);outline-offs
     el.ansicht.style.setProperty('--huegel', Math.max(40, Math.round(ir.bottom - oben)) + 'px');
   }
   function ladeAnsicht(t) {
-    var mein = ++A.token;
+    var mein = ++A.token, url = fotosVon(t)[A.f];
     el.aRahmen.classList.remove('ok', 'fehler'); el.aRahmen.classList.add('laedt');
     el.aBild.removeAttribute('src');
-    A.aspekt = F.format && F.format(t) === 'hoch' ? 2 / 3 : 1;
+    A.aspekt = !A.f && F.format && F.format(t) === 'hoch' ? 2 / 3 : 1;
     passeRahmen();
     setTimeout(function () {
       if (mein !== A.token) return;
-      ladeBild(F.bild, t).then(function (img) {
+      ladeUrl(url).then(function (img) {
         if (mein !== A.token) return;
         if (img.naturalWidth && img.naturalHeight) A.aspekt = img.naturalWidth / img.naturalHeight;
         el.aBild.src = img.src;
@@ -3361,19 +3364,29 @@ html.tastatur #szene:focus-visible{outline:3px solid var(--karotte);outline-offs
     clearTimeout(vorladeUhr);
     vorladeUhr = setTimeout(function () {
       if (!el.ansicht.open) return;
-      if (A.i + 1 < A.liste.length) ladeBild(F.bild, A.liste[A.i + 1]).catch(function () {});
-      if (A.i - 1 >= 0) setTimeout(function () { if (el.ansicht.open) ladeBild(F.bild, A.liste[A.i - 1]).catch(function () {}); }, 200);
+      // dorthin, wohin man blättert: nächstes/voriges Foto des Tages, sonst Nachbartag (rückwärts dessen letztes Foto)
+      var fotos = fotosVon(A.liste[A.i]);
+      var vor = A.f + 1 < fotos.length ? fotos[A.f + 1] : A.i + 1 < A.liste.length ? fotosVon(A.liste[A.i + 1])[0] : '';
+      var rueck = A.f > 0 ? fotos[A.f - 1] : A.i - 1 >= 0 ? fotosVon(A.liste[A.i - 1]).slice(-1)[0] : '';
+      if (vor) ladeUrl(vor).catch(function () {});
+      if (rueck) setTimeout(function () { if (el.ansicht.open) ladeUrl(rueck).catch(function () {}); }, 200);
     }, 300);
   }
   function zeigeAnsichtsBild(richtung) {
     function setze() {
-      var t = A.liste[A.i], ti = titelVon(t), name = figInfo(t).name;
+      var t = A.liste[A.i], ti = titelVon(t), name = figInfo(t).name, fotos = fotosVon(t);
+      A.f = Math.max(0, Math.min(fotos.length - 1, A.f || 0));
       el.aBild.alt = ti ? tx('schneemann.ansicht.altTitel', 'Fotocollage von Tag {n}: {titel}', { n: t, titel: ti }) : tx('schneemann.ansicht.alt', 'Fotocollage von Tag {n}', { n: t });
       el.aTitel.textContent = ti || name;
       el.aDatum.textContent = ti ? tx('schneemann.ansicht.figurDatum', '{figur} – {datum}', { figur: name, datum: K.datumText(t) }) : K.datumText(t);
+      if (fotos.length > 1) {   // eigene Zeile: „Bild 2 von 4“
+        var bv = document.createElement('span'); bv.style.display = 'block';
+        bv.textContent = tx('allgemein.bildVon', 'Bild {i} von {n}', { i: A.f + 1, n: fotos.length });
+        el.aDatum.appendChild(bv);
+      }
       el.aZaehler.textContent = tx('schneemann.ansicht.zaehler', 'Foto {n} von {gesamt}', { n: A.i + 1, gesamt: A.liste.length });
       el.aNochmal.setAttribute('aria-label', tx('schneemann.ansicht.nochmalLabel', '{figur} (Tag {n}) nochmal bauen', { figur: name, n: t }));
-      el.aZurueck.disabled = A.i <= 0; el.aWeiter.disabled = A.i >= A.liste.length - 1;
+      el.aZurueck.disabled = amRand(-1); el.aWeiter.disabled = amRand(1);
       ladeAnsicht(t);
     }
     if (!richtung || RED || !el.aSpur.animate) { setze(); el.aSpur.style.transform = ''; return; }
@@ -3384,10 +3397,16 @@ html.tastatur #szene:focus-visible{outline:3px solid var(--karotte);outline-offs
       el.aSpur.animate([{ transform: 'translateX(' + (richtung * 34) + '%)', opacity: 0 }, { transform: 'translateX(0)', opacity: 1 }], { duration: 240, easing: 'cubic-bezier(.2,.7,.2,1)' });
     };
   }
+  function amRand(d) {   // gibt es in dieser Richtung weder ein weiteres Foto des Tages noch einen weiteren Tag?
+    var f = A.f + d;
+    return (f < 0 || f >= fotosVon(A.liste[A.i]).length) && (A.i + d < 0 || A.i + d >= A.liste.length);
+  }
   function blaettern(d) {
-    var n = A.i + d;
-    if (n < 0 || n >= A.liste.length) { zurueckfedern(); return; }
-    A.i = n; zeigeAnsichtsBild(d);
+    if (amRand(d)) { zurueckfedern(); return; }
+    var f = A.f + d;
+    if (f >= 0 && f < fotosVon(A.liste[A.i]).length) A.f = f;
+    else { A.i += d; A.f = d < 0 ? fotosVon(A.liste[A.i]).length - 1 : 0; }   // rückwärts: beim letzten Foto des Vortags ankommen
+    zeigeAnsichtsBild(d);
   }
   function zurueckfedern() {
     var von = el.aSpur.style.transform || 'translateX(0px)';
@@ -3411,7 +3430,7 @@ html.tastatur #szene:focus-visible{outline:3px solid var(--karotte);outline-offs
     var z = A.zug;
     if (!z || e.pointerId !== z.id) return;
     var dx = e.clientX - z.x;
-    if ((dx > 0 && A.i <= 0) || (dx < 0 && A.i >= A.liste.length - 1)) dx *= .3;
+    if (dx && amRand(dx < 0 ? 1 : -1)) dx *= .3;
     z.dx = dx;
     el.aSpur.style.transform = 'translateX(' + dx.toFixed(1) + 'px)';
   });

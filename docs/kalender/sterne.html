@@ -449,6 +449,8 @@ body.november .fenster-licht{opacity:.55}
   // Für gesperrte Tage wird nie eine Bild-Adresse angefordert. Große Bilder (F.bild) nur für Polarlicht und
   // Bildansicht; die kleinen Kreise am Himmel nehmen die quadratische Vorschau (F.vorschau, 240 px → Größe k).
   function bildUrl(t) { if (!K.darfOeffnen(t)) return ''; try { return F.bild(t) || ''; } catch (e) { return ''; } }
+  // Alle Fotos eines Tages (Tagesbild zuerst): Blättern geht erst durch sie, dann zum nächsten Tag
+  function fotosVon(t) { if (!K.darfOeffnen(t)) return ['']; try { return (F.alle ? F.alle(t) : null) || [F.bild(t) || '']; } catch (e) { return ['']; } }
   function vorschauUrl(t) {
     if (!K.istGeoeffnet(t)) return '';
     // Produktion: Tage, deren Foto noch fehlt, zeigen im kleinen Kreis kein gemaltes Ersatzbild – nur das Sternbild
@@ -1713,7 +1715,7 @@ body.november .fenster-licht{opacity:.55}
     var T0 = startTransform(b, r);
     if (modus === 'verbinden') starteVerbinden(t, T0);
     else {
-      D.liste = K.geoeffnet(); D.i = Math.max(0, D.liste.indexOf(t));
+      D.liste = K.geoeffnet(); D.i = Math.max(0, D.liste.indexOf(t)); D.f = 0;
       V = neuesV(t); V.nurZoom = true; richteFormEin();
       if (!REDUZIERT) { V.zoom = { t0: 0, von: T0, ms: ZOOM_MS }; V.pos = positionen(T0); D.bildFreiAb = jetzt() + ZOOM_MS * .5; }
       else { V = null; D.bildFreiAb = 0; el.fenster.classList.remove('rein'); }
@@ -1748,7 +1750,7 @@ body.november .fenster-licht{opacity:.55}
 
   function wechselZuBild() {
     var t = V ? V.tag : D.tag;
-    D.liste = K.geoeffnet(); D.i = Math.max(0, D.liste.indexOf(t));
+    D.liste = K.geoeffnet(); D.i = Math.max(0, D.liste.indexOf(t)); D.f = 0;
     D.bildFreiAb = 0;
     V = null; clearTimeout(tippUhr); el.fRing.hidden = true;
     setzeModus('bild');
@@ -1861,16 +1863,21 @@ body.november .fenster-licht{opacity:.55}
     var t = D.liste[D.i];
     if (!t) return;
     D.tag = t;
-    var mein = ++D.token;
+    var mein = ++D.token, fotos = fotosVon(t), f = D.f = Math.max(0, Math.min(fotos.length - 1, D.f || 0));
     function setze() {
       var ti = titelVon(t);
       el.fTitel.textContent = ti || tx('sterne.fenster.tag', 'Tag {n}', { n: t });
       el.fDatum.textContent = ti ? tx('sterne.fenster.tagDatum', 'Tag {n}, {datum}', { n: t, datum: datumLang(t) }) : datumLang(t);
+      if (fotos.length > 1) {   // eigene Zeile: „Bild 2 von 4“
+        var bv = document.createElement('span'); bv.style.display = 'block';
+        bv.textContent = tx('allgemein.bildVon', 'Bild {i} von {n}', { i: f + 1, n: fotos.length });
+        el.fDatum.appendChild(bv);
+      }
       el.fKopfText.innerHTML = '';
       var bb = document.createElement('b'); bb.textContent = tx('sterne.fenster.zaehler', 'Foto {n} von {gesamt}', { n: D.i + 1, gesamt: D.liste.length });
       el.fKopfText.appendChild(bb);
       el.fKopfText.appendChild(document.createTextNode(tx('sterne.fenster.leuchten', { one: 'Ein Sternbild leuchtet', other: '{n} Sternbilder leuchten' }, { n: D.liste.length })));
-      el.fZurueck.disabled = D.i <= 0; el.fWeiter.disabled = D.i >= D.liste.length - 1;
+      el.fZurueck.disabled = D.i <= 0 && f <= 0; el.fWeiter.disabled = D.i >= D.liste.length - 1 && f >= fotos.length - 1;
       // Das vorige Foto sofort (ohne Ausblenden) verstecken – sonst gleitet es beim Blättern halb durchsichtig unter
       // dem neuen Titel wieder herein. Bis das neue Foto da ist, zeigen sich nur die weiche Vorschau und die Ladeanzeige.
       el.fBild.classList.add('sofort'); el.fBild.classList.remove('da');
@@ -1879,7 +1886,7 @@ body.november .fenster-licht{opacity:.55}
       clearTimeout(ladeUhr); clearTimeout(vorladeUhr);
       // Ladeanzeige nur, wenn es dauert (aus dem Speicher soll nichts aufblitzen) – und erst nach der Kamerafahrt
       ladeUhr = setTimeout(function () { if (mein === D.token) el.fLaden.hidden = false; }, Math.max(180, D.bildFreiAb - jetzt()));
-      ladeBild(bildUrl(t), true).then(function (im) {
+      ladeBild(fotos[f], true).then(function (im) {
         if (mein !== D.token) return;
         function rein() {
           if (mein !== D.token) return;
@@ -1905,7 +1912,7 @@ body.november .fenster-licht{opacity:.55}
     function vorbildZeigen(t, mein, direkt) {
       var v = el.fVorbild, u = vorschauDa[t];
       v.classList.remove('da');
-      if (!u) return;
+      if (!u || f) return;   // die Vorschau zeigt das Tagesbild, nicht die weiteren Fotos
       v.style.backgroundImage = 'url("' + u.replace(/["\\]/g, '') + '")';
       vorbildMessen(t);
       var warte = direkt ? 0 : Math.max(0, D.bildFreiAb - jetzt());
@@ -1916,8 +1923,10 @@ body.november .fenster-licht{opacity:.55}
     function nachbarnVorladen(mein) {
       vorladeUhr = setTimeout(function () {
         if (!D.offen || D.modus !== 'bild' || mein !== D.token) return;
-        if (D.i + 1 < D.liste.length) ladeBild(bildUrl(D.liste[D.i + 1]), true).catch(function () {});
-        if (D.i - 1 >= 0) setTimeout(function () { if (D.offen && mein === D.token && D.i - 1 >= 0) ladeBild(bildUrl(D.liste[D.i - 1]), true).catch(function () {}); }, 200);
+        var vor = f + 1 < fotos.length ? fotos[f + 1] : D.i + 1 < D.liste.length ? bildUrl(D.liste[D.i + 1]) : '';
+        var rueck = f > 0 ? fotos[f - 1] : D.i - 1 >= 0 ? fotosVon(D.liste[D.i - 1]).pop() : '';
+        if (vor) ladeBild(vor, true).catch(function () {});
+        if (rueck) setTimeout(function () { if (D.offen && mein === D.token) ladeBild(rueck, true).catch(function () {}); }, 200);
       }, 300);
     }
     if (!richtung || REDUZIERT || !el.fSpur.animate) { setze(); el.fSpur.style.transform = ''; return; }
@@ -1928,10 +1937,16 @@ body.november .fenster-licht{opacity:.55}
       el.fSpur.animate([{ transform: 'translateX(' + (richtung * 34) + '%)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 260, easing: 'cubic-bezier(.2,.7,.2,1)' });
     };
   }
+  function amRand(d) {   // gibt es in dieser Richtung weder ein weiteres Foto des Tages noch einen weiteren Tag?
+    var f = D.f + d;
+    return (f < 0 || f >= fotosVon(D.liste[D.i]).length) && (D.i + d < 0 || D.i + d >= D.liste.length);
+  }
   function blaettern(d) {
-    var n = D.i + d;
-    if (n < 0 || n >= D.liste.length) { zurueckfedern(); return; }
-    D.i = n; zeigeBild(d);
+    if (amRand(d)) { zurueckfedern(); return; }
+    var f = D.f + d;
+    if (f >= 0 && f < fotosVon(D.liste[D.i]).length) D.f = f;
+    else { D.i += d; D.f = d < 0 ? fotosVon(D.liste[D.i]).length - 1 : 0; }   // rückwärts: beim letzten Foto des Vortags ankommen
+    zeigeBild(d);
   }
   function zurueckfedern() {
     var von = el.fSpur.style.transform || 'translateX(0px)';
@@ -1950,7 +1965,7 @@ body.november .fenster-licht{opacity:.55}
     if (!z || e.pointerId !== z.id) return;
     var dx = e.clientX - z.x;
     if (!z.fang && Math.abs(dx) > 8) { z.fang = true; try { el.fBuehne.setPointerCapture(e.pointerId); } catch (x) { /* egal */ } }
-    if ((dx > 0 && D.i <= 0) || (dx < 0 && D.i >= D.liste.length - 1)) dx *= .3;
+    if (dx && amRand(dx < 0 ? 1 : -1)) dx *= .3;
     z.dx = dx;
     el.fSpur.style.transform = 'translateX(' + dx.toFixed(1) + 'px)';
   }
