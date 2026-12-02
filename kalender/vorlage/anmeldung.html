@@ -1,0 +1,139 @@
+<!-- Anmeldung „Haustür mit Kranz“ – die eine Quelle für alle Lader (Server und gebaute Fassung).
+     Platzhalter: @@TITEL@@ und der Hinweis-Kommentar. Zustände als Klasse an .anmeldung: „falsch“ (Tür rüttelt),
+     „offen“ (Tür schwingt auf). Die Lader nehmen „hidden“ weg – Reihenfolge der Attribute deshalb nicht ändern. -->
+<style>
+  .anmeldung {
+    --am-tuer: #b23a2a; --am-tuer-tief: #7c2418; --am-messing: #f0bf62; --am-messing-tief: #8f6320;
+    --am-schnee: #f2f7fc; --am-tinte: #2a1c05;
+    position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 10; overflow: auto;
+    display: flex; flex-direction: column; align-items: center; box-sizing: border-box;
+    color: var(--am-schnee); font: 500 17px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; text-align: left;
+    /* Hauswand aus Brettern, darüber der Schein der Lampe über der Tür */
+    background:
+      radial-gradient(70% 55% at 50% 38%, rgba(255, 206, 120, .26), rgba(255, 206, 120, 0) 70%),
+      repeating-linear-gradient(180deg, rgba(0, 0, 0, 0) 0 30px, rgba(0, 0, 0, .2) 30px 32px),
+      linear-gradient(180deg, #14263a, #23405a);
+  }
+  .anmeldung[hidden] { display: none; }
+  .anmeldung *, .anmeldung *::before, .anmeldung *::after { box-sizing: border-box; }
+  .am-haus { margin-top: auto; width: 100%; padding: 34px 20px 0; display: flex; flex-direction: column; align-items: center; overflow: hidden; }
+
+  /* Zarge mit Schneehaube; dahinter das warme Licht der Stube */
+  .am-zarge {
+    position: relative; width: 100%; max-width: 396px; padding: 12px 12px 0; border-radius: 10px 10px 0 0;
+    background: linear-gradient(180deg, #eef3f8, #c5d0dc); box-shadow: 0 0 46px rgba(255, 206, 120, .2);
+    perspective: 1500px;
+  }
+  .am-zarge::before {
+    content: ""; position: absolute; left: -14px; right: -14px; top: -13px; height: 28px; z-index: 2;
+    border-radius: 16px 16px 20px 20px / 16px 16px 12px 12px;
+    background: linear-gradient(180deg, #ffffff, #dbe6f1); box-shadow: 0 3px 0 rgba(0, 0, 0, .12);
+  }
+  .am-licht {
+    position: absolute; left: 12px; right: 12px; top: 12px; bottom: 0; border-radius: 6px 6px 0 0;
+    background: radial-gradient(85% 60% at 50% 62%, #fff6d8, #ffd27a 52%, #dd8a34);
+  }
+
+  /* Die Tür selbst ist das Formular */
+  .am-tuer {
+    position: relative; margin: 0; padding: 12px 12px 30px; border-radius: 6px 6px 0 0;
+    display: flex; flex-direction: column; gap: 12px;
+    background: linear-gradient(100deg, #c9503c, var(--am-tuer) 38%, var(--am-tuer-tief));
+    box-shadow: inset 0 0 0 2px rgba(0, 0, 0, .2), inset 0 3px 0 rgba(255, 255, 255, .18);
+    transform-origin: 0 50%;
+  }
+  /* zwei Kassetten, wie bei einer Holztür: oben Kranz und Türschild, unten das Schloss */
+  .am-kassette {
+    display: flex; flex-direction: column; gap: 10px; padding: 14px 12px 16px; border-radius: 4px;
+    box-shadow: inset 2px 2px 0 rgba(0, 0, 0, .24), inset -2px -2px 0 rgba(255, 255, 255, .14);
+  }
+
+  .am-kranz { align-self: center; width: 128px; height: 128px; filter: drop-shadow(0 5px 5px rgba(0, 0, 0, .4)); }
+  .am-schild {
+    align-self: center; max-width: 100%; margin: 0; padding: 8px 20px; border-radius: 4px;
+    font: italic 700 clamp(16px, 4.7vw, 20px)/1.2 Georgia, "Times New Roman", serif; text-align: center; overflow-wrap: anywhere;
+    color: var(--am-tinte);
+    background:
+      radial-gradient(circle at 9px 50%, var(--am-messing-tief) 0 2px, rgba(0, 0, 0, 0) 2.6px),
+      radial-gradient(circle at calc(100% - 9px) 50%, var(--am-messing-tief) 0 2px, rgba(0, 0, 0, 0) 2.6px),
+      linear-gradient(160deg, #ffe9ae, var(--am-messing) 48%, #bb8732);
+    box-shadow: 0 2px 5px rgba(0, 0, 0, .4), inset 0 1px 0 rgba(255, 255, 255, .6);
+  }
+  .am-tuer label { font-size: 15px; font-weight: 700; }
+  .am-schloss { display: flex; align-items: center; gap: 12px; }
+  .am-schloss input {
+    flex: 1; min-width: 0; min-height: 48px; padding: 0 12px 0 42px; font: inherit; font-size: 18px; color: var(--am-tinte);
+    border: 2px solid var(--am-messing-tief); border-radius: 8px;
+    background: #fff8e6 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%238f6320' d='M12 2a6 6 0 0 0-3 11.2L7.5 22h9L15 13.2A6 6 0 0 0 12 2z'/%3E%3C/svg%3E") 13px 50% / 18px no-repeat;
+    box-shadow: inset 0 2px 4px rgba(0, 0, 0, .25), 0 0 0 3px var(--am-messing);
+  }
+  .am-knauf {
+    flex: none; width: 40px; height: 40px; border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, #fff3c9, var(--am-messing) 45%, var(--am-messing-tief));
+    box-shadow: 0 4px 6px rgba(0, 0, 0, .45), inset 0 -2px 3px rgba(0, 0, 0, .25);
+  }
+  .am-tuer button {
+    min-height: 48px; margin-top: 6px; padding: 0 22px; border: 0; border-radius: 999px; cursor: pointer;
+    font: inherit; font-weight: 700; color: var(--am-tinte);
+    background: linear-gradient(180deg, #ffe9ae, var(--am-messing) 55%, #d39c3f);
+    box-shadow: 0 3px 0 var(--am-messing-tief), 0 7px 12px rgba(0, 0, 0, .3);
+  }
+  .am-tuer button:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--am-messing-tief), 0 3px 6px rgba(0, 0, 0, .3); }
+  .am-tuer input:focus-visible, .am-tuer button:focus-visible, .am-tuer a:focus-visible { outline: 3px solid var(--am-schnee); outline-offset: 3px; }
+  .am-fehler { margin: 0; padding: 8px 12px; border-radius: 8px; font-size: 15px; background: rgba(30, 8, 4, .55); }
+  .am-hinweis { margin: 4px 0 0; font-size: 14px; }
+  .am-hinweis:empty { display: none; }
+  .am-hinweis a { color: #ffe9ae; }
+
+  /* Schneewehe, in der die Tür steht */
+  .am-boden {
+    position: relative; z-index: 3; width: 140%; height: clamp(44px, 9vh, 76px); margin-top: -12px;
+    border-radius: 50% 50% 0 0 / 24px 24px 0 0; background: linear-gradient(180deg, #ffffff, #d3dfec);
+  }
+
+  .anmeldung.offen { pointer-events: none; }
+  .anmeldung.offen .am-tuer { animation: am-auf 1s .12s cubic-bezier(.5, 0, .2, 1) both; }
+  .anmeldung.falsch .am-tuer { animation: am-ruetteln .4s; }
+  @keyframes am-auf { to { transform: rotateY(76deg); } }   /* nach innen, in die warme Stube */
+  @keyframes am-ruetteln { 20% { transform: translateX(-6px); } 40% { transform: translateX(6px); } 60% { transform: translateX(-3px); } 80% { transform: translateX(3px); } }
+  @media (prefers-reduced-motion: reduce) {
+    .anmeldung.offen .am-tuer { animation: none; opacity: .25; }
+    .anmeldung.falsch .am-tuer { animation: none; }
+  }
+</style>
+<main class="anmeldung" id="anmeldung" hidden>
+  <div class="am-haus">
+    <div class="am-zarge">
+      <div class="am-licht"></div>
+      <form class="am-tuer" method="post">
+        <div class="am-kassette">
+        <svg class="am-kranz" viewBox="0 0 120 120" aria-hidden="true">
+          <circle cx="60" cy="58" r="37" fill="none" stroke="#24482b" stroke-width="21"/>
+          <circle cx="60" cy="58" r="44" fill="none" stroke="#35693a" stroke-width="8" stroke-dasharray="4 6" stroke-linecap="round"/>
+          <circle cx="60" cy="58" r="37" fill="none" stroke="#4c8b46" stroke-width="15" stroke-dasharray="8 6" stroke-linecap="round"/>
+          <circle cx="60" cy="58" r="30" fill="none" stroke="#72ae5f" stroke-width="5" stroke-dasharray="3 8" stroke-linecap="round"/>
+          <g fill="#f2f7fc"><circle cx="33" cy="30" r="4"/><circle cx="84" cy="27" r="3.4"/><circle cx="97" cy="52" r="3"/><circle cx="24" cy="62" r="3.2"/><circle cx="60" cy="18" r="3.6"/></g>
+          <g fill="#f0bf62"><circle cx="45" cy="24" r="3"/><circle cx="92" cy="40" r="3"/><circle cx="28" cy="46" r="3"/><circle cx="90" cy="76" r="3"/><circle cx="31" cy="78" r="3"/></g>
+          <g fill="#f0bf62" stroke="#8f6320" stroke-width="1.2" stroke-linejoin="round">
+            <path d="M60 94 51 116l8-4 3 7 5-22z"/><path d="M60 94l9 22-8-4-3 7-5-22z"/>
+            <path d="M60 94C47 80 34 86 38 97c3 9 15 4 22-3z"/><path d="M60 94c13-14 26-8 22 3-3 9-15 4-22-3z"/>
+            <circle cx="60" cy="94" r="5"/>
+          </g>
+        </svg>
+        <h1 class="am-schild" data-titel="ganz">@@TITEL@@</h1>
+        </div>
+        <div class="am-kassette">
+        <label for="am-passwort" data-i18n="anmeldung.passwort">Passwort</label>
+        <div class="am-schloss">
+          <input id="am-passwort" name="passwort" type="password" required autofocus autocomplete="current-password" autocapitalize="none" spellcheck="false">
+          <span class="am-knauf" aria-hidden="true"></span>
+        </div>
+        <p class="am-fehler" id="am-fehler" role="alert" hidden data-i18n="anmeldung.falsch">Das Passwort stimmt nicht. Bitte noch einmal versuchen.</p>
+        <button type="submit" data-i18n="anmeldung.knopf">Aufschließen</button>
+        <p class="am-hinweis"><!--@@HINWEIS@@--></p>
+        </div>
+      </form>
+    </div>
+    <div class="am-boden"></div>
+  </div>
+</main>

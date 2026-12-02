@@ -34,7 +34,7 @@ import os from 'node:os';
 import crypto from 'node:crypto';
 import {
   REPO_ORDNER, KALENDER_ORDNER, CREDIT, abbrechen, gelb, rot, gruen, grau, fett, groesseText, nodePruefen,
-  htmlText, jsonFuerScript, liegtIn, istOrdner, istDatei, lesen, ansichtenLaden, platzhalterEinsetzen,
+  htmlText, hinweisHtml, jsonFuerScript, liegtIn, istOrdner, istDatei, lesen, ansichtenLaden, platzhalterEinsetzen,
   zielPruefen, bauordnerAnlegen, zielErsetzen, ausfuehren, titelTeile, verfuegbareSprachen, sprachpaketeLaden, sprachenJs
 } from './gemeinsam.mjs';
 
@@ -136,7 +136,7 @@ function einstellungenLaden(datei, ansichten) {
   try { roh = JSON.parse(text); } catch (e) { abbrechen(`einstellungen.json ist kein gültiges JSON – ${jsonFehlerText(text, e)}`); }
   if (!roh || typeof roh !== 'object' || Array.isArray(roh)) abbrechen('einstellungen.json muss ein Objekt { … } sein.');
 
-  const bekannt = new Set(['titel', 'jahr', 'ansichten', 'standard_ansicht', 'sprachen', 'sprache', 'testschluessel', 'zeitzone', 'webp_qualitaet']);
+  const bekannt = new Set(['titel', 'jahr', 'ansichten', 'standard_ansicht', 'sprachen', 'sprache', 'testschluessel', 'passwort', 'passwort_hinweis', 'zeitzone', 'webp_qualitaet']);
   for (const k of Object.keys(roh)) if (!bekannt.has(k) && !k.startsWith('_')) warnung(`einstellungen.json: „${k}“ ist unbekannt und wird ignoriert.`);
 
   const ids = ansichten.map((a) => a.id);
@@ -213,6 +213,13 @@ function einstellungenLaden(datei, ansichten) {
     }
     if (e.testschluessel && e.testschluessel.length < 10) warnung('Der Testschlüssel ist kurz – mindestens 10 Zeichen sind besser (er steht verschlüsselt in index.html).');
   }
+
+  // Passwort vor dem Kalender (leer = keins; Groß-/Kleinschreibung zählt nicht) und optionaler Hinweis darunter
+  for (const k of ['passwort', 'passwort_hinweis']) {
+    if (roh[k] !== undefined && roh[k] !== null && typeof roh[k] !== 'string') abbrechen(`„${k}“ muss Text in Anführungszeichen sein, z. B. "${k}": "…".`);
+  }
+  e.passwort = (roh.passwort || '').trim().toLowerCase();
+  e.passwortHinweis = (roh.passwort_hinweis || '').trim();
 
   e.zeitzone = 'Europe/Berlin';
   if (roh.zeitzone !== undefined) {
@@ -459,7 +466,7 @@ async function bauen() {
   for (const c of einst.sprachen) {
     if (fehlend[c] && fehlend[c].length) warnung(`kalender/i18n/${c}.json: ${fehlend[c].length} Text(e) fehlen – dort erscheint Deutsch (z. B. ${fehlend[c].slice(0, 3).join(', ')}).`);
   }
-  console.log(`  Testschlüssel: ${einst.testschluessel ? 'gesetzt – Testmodus mit ?test=<schlüssel>' : 'keiner (Testmodus aus)'} · WebP-Qualität ${einst.qualitaet}\n`);
+  console.log(`  Testschlüssel: ${einst.testschluessel ? 'gesetzt – Testmodus mit ?test=<schlüssel>' : 'keiner (Testmodus aus)'} · Passwort: ${einst.passwort ? 'gesetzt' : 'keins'} · WebP-Qualität ${einst.qualitaet}\n`);
 
   let sharp;
   try { sharp = (await import('sharp')).default; } catch (e) {
@@ -624,13 +631,20 @@ async function bauen() {
 
   // --- index.html (Lader) ---
   let vorlage = lesen(VORLAGE);
-  if (!vorlage.includes('/*@@KONFIG@@*/null') || !vorlage.includes('/*@@SPRACHE@@*/null') || !vorlage.includes('<!--@@KOPF@@-->') || !vorlage.includes(KENNUNG)) {
+  if (!vorlage.includes('/*@@KONFIG@@*/null') || !vorlage.includes('/*@@SPRACHE@@*/null') || !vorlage.includes('<!--@@KOPF@@-->') || !vorlage.includes('<!--@@ANMELDUNG@@-->') || !vorlage.includes(KENNUNG)) {
     abbrechen('kalender/vorlage/index.html ist beschädigt (Platzhalter fehlen).');
   }
   let schluessel = null;
   if (einst.testschluessel) {
     const salz = crypto.randomBytes(16).toString('hex');
     schluessel = { salz, hash: crypto.createHash('sha256').update(salz + einst.testschluessel, 'utf8').digest('hex') };
+  }
+  // Passwort: nur ein Sichtschutz – im Lader steht der gesalzene Hash, die Anmeldeseite wird fest eingesetzt
+  let passwort = null, anmeldung = '';
+  if (einst.passwort) {
+    const salz = crypto.randomBytes(16).toString('hex');
+    passwort = { salz, hash: crypto.createHash('sha256').update(salz + einst.passwort, 'utf8').digest('hex') };
+    anmeldung = lesen(path.join(KALENDER_ORDNER, 'vorlage', 'anmeldung.html')).replace('<!--@@HINWEIS@@-->', () => hinweisHtml(einst.passwortHinweis));
   }
   const lader = {
     jahr: einst.jahr,
@@ -643,6 +657,7 @@ async function bauen() {
     zeitzone: einst.zeitzone,
     testmodus: false,                       // Testwerkzeuge nur mit Testschlüssel
     testSchluessel: schluessel,
+    passwort,
     varianten: gewaehlt.map((a) => ({ id: a.id, name: a.name, farbe: farben[a.id] })),
     speicher: `adventskalender:${einst.jahr}`,
     daten: `daten.json?b=${bauId}`,
@@ -662,7 +677,7 @@ async function bauen() {
   ].filter(Boolean).join('\n');
   const sprache = { titel: einst.titel, titelJeSprache: einst.titelJeSprache, sprachen: einst.sprachen, sprache: einst.sprache };
   vorlage = vorlage.replace('/*@@KONFIG@@*/null', () => jsonFuerScript(lader)).replace('/*@@SPRACHE@@*/null', () => jsonFuerScript(sprache))
-    .replace('<!--@@KOPF@@-->', () => kopf)
+    .replace('<!--@@KOPF@@-->', () => kopf).replace('<!--@@ANMELDUNG@@-->', () => anmeldung)
     .split('@@TITEL@@').join(htmlText(einst.titel));
   await fsp.writeFile(path.join(bau, 'index.html'), vorlage, 'utf8');
 

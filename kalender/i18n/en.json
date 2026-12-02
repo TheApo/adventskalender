@@ -1555,6 +1555,11 @@
       "lang": "Put up a warning fence around the warm spots"
     }
   },
+  "anmeldung": {
+    "passwort": "Password",
+    "knopf": "Unlock",
+    "falsch": "That password isn’t right. Please try again."
+  },
   "lader": {
     "datei": {
       "text": "When opened by double-click (file://), the browser can’t load the calendar data. Upload the folder to your web space or run “npm run ansehen” locally.",

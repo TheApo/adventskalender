@@ -16,7 +16,9 @@
     2. Testmodus nur mit Testschlüssel: ?test=<schlüssel> merkt ihn 30 Tage (Cookie adventskalender_test),
        ?test=aus vergisst ihn. Nur dann gilt ein Testdatum aus dem Menü (Cookie adventskalender_testtag).
     3. Ansicht wählen: ?v=<id> → Browser-Speicher (<speicher>:variante) → standard_ansicht
-    4. daten.json und varianten/<id>.html laden, window.ADVENTSKALENDER (nur freigegebene Tage) vor dem
+    4. Ist in einstellungen.json ein Passwort gesetzt: erst die Anmeldung zeigen (danach gemerkt, Cookie
+       adventskalender_zugang). Das ist ein Sichtschutz – geprüft wird im Browser, die Dateien bleiben abrufbar.
+    5. daten.json und varianten/<id>.html laden, window.ADVENTSKALENDER (nur freigegebene Tage) vor dem
        ersten shared/-Skript einsetzen und die Ansicht anzeigen.
   Ohne Server-Logik ist das nur ein Schutz gegen Erraten: daten.json verrät auch künftige Dateinamen.
 -->
@@ -54,6 +56,7 @@
   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.5l2.6 6.9 7.4.4-5.8 4.6 2 7.1L12 16.4l-6.2 4.1 2-7.1L2 8.8l7.4-.4z"/></svg>
   <span data-i18n="lader.laedt">Der Kalender wird geladen …</span>
 </div>
+<!--@@ANMELDUNG@@-->
 <noscript><div class="karte"><h1>@@TITEL@@</h1><p>Bitte JavaScript einschalten – sonst lässt sich der Kalender nicht öffnen.</p><p lang="en">Please turn on JavaScript – otherwise the calendar can’t open.</p></div></noscript>
 <script>
 (function () {
@@ -375,7 +378,34 @@
     });
   }
 
-  starten();
+  // 5. Passwort (nur wenn eines eingestellt ist). Groß-/Kleinschreibung und Leerzeichen am Rand zählen nicht.
+  var KEKS_ZUGANG = 'adventskalender_zugang';
+  function passwortPasst(wert) {
+    if (!wert) return false;
+    try { return sha256(K.passwort.salz + wert.trim().toLowerCase()) === K.passwort.hash; } catch (e) { return false; }
+  }
+  var anmeldung = document.getElementById('anmeldung');
+  if (!K.passwort || passwortPasst(keks(KEKS_ZUGANG))) { starten(); return; }
+  if (!anmeldung) { meldung(t('lader.fehler.titel', 'Der Kalender lädt gerade nicht'), 'Anmeldung fehlt – bitte neu bauen.'); return; }
+  var feld = anmeldung.querySelector('input');
+  lader.hidden = true;
+  anmeldung.hidden = false;
+  feld.focus();
+  anmeldung.querySelector('form').addEventListener('submit', function (ereignis) {
+    ereignis.preventDefault();
+    if (!passwortPasst(feld.value)) {
+      document.getElementById('am-fehler').hidden = false;
+      anmeldung.classList.remove('falsch');
+      void anmeldung.offsetWidth;            // Rütteln bei jedem Fehlversuch neu starten
+      anmeldung.classList.add('falsch');
+      feld.select();
+      return;
+    }
+    keksSetzen(KEKS_ZUGANG, feld.value.trim().toLowerCase(), 400);   // 400 Tage: mehr erlauben Browser nicht – einmal eingeben genügt
+    anmeldung.classList.add('offen');        // Tür schwingt auf, dann kommt der Kalender
+    var ruhig = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    setTimeout(function () { anmeldung.hidden = true; lader.hidden = false; starten(); }, ruhig ? 0 : 1000);
+  });
 })();
 </script>
 </body>

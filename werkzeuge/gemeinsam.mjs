@@ -49,6 +49,11 @@ export function htmlText(s) {
 }
 
 /** JSON, das sicher in einem <script> stehen kann */
+/** Hinweistext unter dem Passwortfeld: alles maskiert, nur [Text](https://…) wird ein Link. */
+export function hinweisHtml(text) {
+  return htmlText(text).replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
+}
+
 export function jsonFuerScript(wert) {
   return JSON.stringify(wert).replace(/</g, '\\u003c').replace(/>/g, '\\u003e').replace(/&/g, '\\u0026')
     .replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029');

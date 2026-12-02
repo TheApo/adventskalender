@@ -79,6 +79,7 @@ Mehr dazu: [`bilder/LIES-MICH.md`](bilder/LIES-MICH.md).
 | `sprachen` | `["de", "en"]` = umschaltbar über die Schneeflocke, `["de"]` = nur Deutsch |
 | `sprache` | `"auto"` = beim ersten Besuch die Sprache des Browsers, sonst z. B. `"de"` |
 | `testschluessel` | zum Ausprobieren vor Dezember (leer = kein Testmodus) |
+| `passwort` | optional: Passwort vor dem Kalender (leer = keins, Groß-/Kleinschreibung egal, einmal je Browser eingeben genügt). Nur ein Sichtschutz – wer die Adresse eines Bildes kennt, kommt ohne Passwort heran. Dazu optional `passwort_hinweis`: Text unter dem Feld, Link als `[Text](https://…)` |
 
 **5. Bauen und ansehen**
 

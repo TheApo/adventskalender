@@ -85,6 +85,11 @@
       "zeigtTest": "Angezeigt wird das Testdatum {datum}."
     }
   },
+  "anmeldung": {
+    "falsch": "Das Passwort stimmt nicht. Bitte noch einmal versuchen.",
+    "knopf": "Aufschließen",
+    "passwort": "Passwort"
+  },
   "baum": {
     "ansicht": {
       "alt": "Fotocollage von Tag {n}",

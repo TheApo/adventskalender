@@ -61,7 +61,9 @@ The commands and folder names are German – just type them as shown.
    `titel` = heading per language (or plain text, the same in every language) · `jahr` = year of Advent · `ansichten` = `"alle"` (all), `["kranz"]`
    (just one) or your selection · `standard_ansicht` = the view it starts with · `sprachen` = languages to offer ·
    `sprache` = `"auto"` (browser language on the first visit) or e.g. `"en"` · `testschluessel` = test key for trying it
-   out before December (empty = no test mode).
+   out before December (empty = no test mode) · `passwort` = optional password before the calendar (empty = none, not
+   case-sensitive, asked only once per browser; it only keeps casual visitors out – anyone who knows an image’s
+   address can still open it), with an optional `passwort_hinweis` shown below the field (link: `[text](https://…)`).
 5. **Build and preview:** `npm run bauen`, then `npm run ansehen` and open the address shown. Before December 1
    everything is closed – that’s right. To try it out, open `http://localhost:8080/?test=christmas-tree-7341`
    (your test key): the snowflake menu then has a date slider. `?test=aus` ends test mode.
