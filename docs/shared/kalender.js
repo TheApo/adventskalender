@@ -850,6 +850,8 @@
     ':host{all:initial}' +
     '.l{position:fixed;top:0;right:0;bottom:0;left:0;z-index:2147483640;overflow:hidden;background:rgba(8,10,16,.95);' +
     'touch-action:none;cursor:grab;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}' +
+    'dialog.l{margin:0;padding:0;border:0;width:100%;height:100%;max-width:none;max-height:none}' +
+    'dialog.l::backdrop{background:transparent}' +
     '.l[hidden]{display:none}.l.zieht{cursor:grabbing}' +
     'img{position:absolute;left:50%;top:50%;max-width:none;max-height:none;will-change:transform;pointer-events:none;-webkit-user-drag:none}' +
     '.leiste{position:absolute;top:max(12px,env(safe-area-inset-top));right:max(12px,env(safe-area-inset-right));display:flex}' +
@@ -867,7 +869,8 @@
 
   function lupeBauen() {
     var w = schattenWirt('kalender-lupe', LUPE_STIL);
-    var box = document.createElement('div');
+    var box = document.createElement('dialog');
+    if (!box.showModal) box = document.createElement('div');
     box.className = 'l';
     box.hidden = true;
     box.setAttribute('role', 'dialog');
@@ -884,6 +887,7 @@
     lupe = { wirt: w.wirt, wurzel: w.wurzel, box: box, img: box.querySelector('img'), tipp: box.querySelector('.tipp'),
       knoepfe: box.querySelectorAll('button'), s: 1, x: 0, y: 0, bw: 0, bh: 0, offen: false };
     lupe.img.addEventListener('load', lupeEinpassen);
+    box.addEventListener('close', function () { if (!box.open) lupeSchliessen(); });
     box.addEventListener('click', function (e) {
       var k = e.target.closest ? e.target.closest('[data-lupe]') : null;
       if (!k) return;
@@ -953,6 +957,7 @@
     lupe.vorher = aktivesTiefstes();
     lupe.img.src = url;
     lupe.box.hidden = false;
+    if (lupe.box.showModal) lupe.box.showModal();
     lupeEinpassen();
     lupe.tipp.textContent = finger ? t('allgemein.lupe.tippFinger', 'Zwei Finger: zoomen · Ziehen: verschieben')
       : t('allgemein.lupe.tippMaus', 'Mausrad: zoomen · Ziehen: verschieben · Esc: schließen');
@@ -965,6 +970,7 @@
   function lupeSchliessen() {
     if (!lupe || !lupe.offen) return;
     lupe.offen = false;
+    if (lupe.box.open) lupe.box.close();
     lupe.box.hidden = true;
     lupe.box.classList.remove('zieht');
     lupe.maus = lupe.finger = null;
